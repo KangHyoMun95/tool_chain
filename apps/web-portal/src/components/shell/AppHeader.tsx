@@ -1,10 +1,10 @@
 "use client";
 
 import Link from "next/link";
-import { useCallback, useState } from "react";
+import { useCallback, useEffect, useState } from "react";
 import { useApi } from "@/src/hooks/use-api";
 import { useI18n } from "@/src/i18n/provider";
-import { formatBalance, getMe } from "@/src/lib/api/me";
+import { BALANCE_CHANGED_EVENT, formatBalance, getMe } from "@/src/lib/api/me";
 import { GlobeIcon, LockIcon, LogOutIcon, MenuIcon, UserIcon, WalletIcon } from "../icons";
 import { ChangePasswordDialog } from "./ChangePasswordDialog";
 import { LanguageDialog } from "./LanguageDialog";
@@ -18,6 +18,12 @@ export function AppHeader() {
   const { t } = useI18n();
   const me = useApi(getMe, [], { refreshMs: ME_REFRESH_MS });
   const ready = me.status === "success";
+  // Trừ phí xong (vd bấm phân tích NỔ HŨ) ⇒ lấy lại số dư ngay, không chờ chu kỳ làm mới.
+  const reloadMe = me.reload;
+  useEffect(() => {
+    window.addEventListener(BALANCE_CHANGED_EVENT, reloadMe);
+    return () => window.removeEventListener(BALANCE_CHANGED_EVENT, reloadMe);
+  }, [reloadMe]);
   const [menuOpen, setMenuOpen] = useState(false);
   const [dialog, setDialog] = useState<"language" | "password" | "logout" | null>(null);
   const closeMenu = useCallback(() => setMenuOpen(false), []);

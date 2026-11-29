@@ -3,6 +3,7 @@
 // (quay vòng qua nửa đêm); chi tiết của khung hiện tại chỉ có sau khi user trả phí (không hoàn); đã trả rồi thì xem lại miễn phí.
 // Hết điểm ⇒ 402 INSUFFICIENT_BALANCE khi bấm phân tích; lucky_time_id cũ ⇒ 409 STALE_LUCKY_TIME (tải lại).
 import { apiGet, apiPost } from "./client";
+import { notifyBalanceChanged } from "./me";
 
 /** Chi tiết của một dòng lucky time. Cột rỗng = null: giao diện để trống. */
 export type LuckyDetails = {
@@ -60,5 +61,7 @@ export async function fetchLuckyWindow(categoryId: string): Promise<LuckyWindow>
 
 /** "Bấm phân tích": server trừ PREDICTION_FEE (không hoàn; đã trả cho khung này thì không trừ) rồi trả chi tiết. */
 export async function unlockLucky(categoryId: string, luckyTimeId: string): Promise<LuckyDetails> {
-  return toDetails(await apiPost<ApiDetails>(`/no-hu/categories/${categoryId}/unlock`, { lucky_time_id: luckyTimeId }));
+  const details = toDetails(await apiPost<ApiDetails>(`/no-hu/categories/${categoryId}/unlock`, { lucky_time_id: luckyTimeId }));
+  notifyBalanceChanged();
+  return details;
 }
