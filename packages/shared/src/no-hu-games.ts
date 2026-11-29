@@ -18,6 +18,7 @@ export const NO_HU_GAMES: Readonly<Record<string, NoHuGame>> = {
   GOLDEN_EMPIRE: { vi: "Đế quốc hoàng gia", en: "Golden Empire", image: "golden_empire" },
   SUPER_ACE: { vi: "Siêu át", en: "Super Ace", image: "super_ace" },
   TREASURES_OF_AZTEC: { vi: "Kho báu Aztec", en: "Treasures of Aztec", image: "treasures_of_aztec" },
+  MAHJONG_WAYS_2: { vi: "Đường mạt chược 2", en: "Mahjong Ways 2", image: "mahjong_ways_2" },
 };
 
 /**
