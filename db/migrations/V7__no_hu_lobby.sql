@@ -45,18 +45,12 @@ CREATE TABLE IF NOT EXISTS lucky_time (
     time_lucky            TIME         NOT NULL,
     confidence            INTEGER      CHECK (confidence BETWEEN 0 AND 100),
     indicator             TEXT,
-    circle_est_from       INTEGER      CHECK (circle_est_from >= 0),
-    circle_est_to         INTEGER      CHECK (circle_est_to >= 0),
-    range_lucky_time_from INTEGER      CHECK (range_lucky_time_from >= 0),
-    range_lucky_time_to   INTEGER      CHECK (range_lucky_time_to >= 0),
-    trace_next_circle     INTEGER      CHECK (trace_next_circle >= 0),
+    circle_est_text       TEXT         CHECK (char_length(circle_est_text) <= 100),   -- "Chu kỳ dự kiến": văn bản tự do
+    lucky_time_text       TEXT         CHECK (char_length(lucky_time_text) <= 100),  -- "Thời điểm đẹp": văn bản tự do
     fluctuations_rtp      NUMERIC(5,2),
     replaced_at           TIMESTAMPTZ,
     created_at            TIMESTAMPTZ  NOT NULL DEFAULT now(),
-    updated_at            TIMESTAMPTZ  NOT NULL DEFAULT now(),
-    CONSTRAINT chk_lucky_time_circle_order CHECK (circle_est_from IS NULL OR circle_est_to IS NULL OR circle_est_from <= circle_est_to),
-    CONSTRAINT chk_lucky_time_range_pair CHECK ((range_lucky_time_from IS NULL) = (range_lucky_time_to IS NULL)),
-    CONSTRAINT chk_lucky_time_range_order CHECK (range_lucky_time_from IS NULL OR range_lucky_time_from <= range_lucky_time_to)
+    updated_at            TIMESTAMPTZ  NOT NULL DEFAULT now()
 );
 -- Mỗi (category, giờ) chỉ có MỘT dòng đang hiệu lực (replaced_at IS NULL); cũng là index tra lịch đang hiệu lực của một category.
 CREATE UNIQUE INDEX IF NOT EXISTS uq_lucky_time_active ON lucky_time (category_id, time_lucky) WHERE replaced_at IS NULL;

@@ -1,9 +1,9 @@
 // packages/shared/src/lucky-time.ts
 // Parse bảng lịch "lucky time" của lobby NỔ HŨ (import từ file Excel / csv). HÀM THUẦN, không phụ thuộc thư viện: nhận bảng ô dạng text
 // (dòng đầu là header) và trả các dòng đã tách giá trị + danh sách lỗi (số dòng, cột, lý do). Đọc file thành bảng: `lucky-time-file.ts`.
-// Dùng ở trình duyệt (web-admin, xem trước) và sẽ dùng lại ở API (import thật).
+// Dùng ở trình duyệt (web-admin, xem trước) và ở API (import thật, đọc lại và kiểm tra toàn bộ file).
 
-/** Tên cột trong file = tên cột của trang danh sách (so khớp không phân biệt hoa / thường và khoảng trắng thừa). Cả 7 cột bắt buộc có mặt. Cột "Tên game" = TÊN category (so khớp sau chuẩn hóa), hoặc "Tất cả" = lịch dùng chung. */
+/** Tên cột trong file = tên cột của trang danh sách (so khớp không phân biệt hoa / thường và khoảng trắng thừa). Cả 7 cột bắt buộc có mặt. Cột "Tên game" = TÊN category của lobby NỔ HŨ (so khớp sau chuẩn hóa), bắt buộc; không có lịch dùng chung. */
 export const LUCKY_TIME_COLUMNS = {
   game: "Tên game",
   time: "Thời gian dự đoán",
@@ -17,16 +17,13 @@ export type LuckyTimeColumnKey = keyof typeof LUCKY_TIME_COLUMNS;
 
 /** Một dòng đã tách, các trường trùng tên cột của bảng `lucky_time`. */
 export interface LuckyTimeRow {
-  /** Tên game (category) như trong danh sách `games` truyền vào parser; null = "Tất cả" (dùng chung, category_id NULL). Khi không truyền `games` là chữ gốc của file. */
-  game: string | null;
+  /** Game của dòng: MÃ do `resolveGame` trả về (vd "AVIATOR"). Khi parser không nhận `resolveGame` là chữ gốc của file. Luôn có giá trị. */
+  game: string;
   time_lucky: string; // "HH:MM"
   confidence: number; // 0..100, số nguyên
   indicator: string | null;
-  circle_est_from: number;
-  circle_est_to: number;
-  range_lucky_time_from: number | null; // phút
-  range_lucky_time_to: number | null;
-  trace_next_circle: number | null; // dùng khi không có range ("N vòng tiếp theo")
+  circle_est_text: string; // "Chu kỳ dự kiến": văn bản tự do (vd "20 - 30 vòng"), tối đa LUCKY_TIME_TEXT_MAX ký tự
+  lucky_time_text: string; // "Thời điểm đẹp": văn bản tự do (vd "1 - 4 phút", "Trong 10 phút tiếp theo", "5 vòng tiếp theo")
   fluctuations_rtp: number; // numeric(5,2): 0..999.99
 }
 
@@ -49,8 +46,6 @@ export interface LuckyTimeParsed {
 
 export const LUCKY_TIME_MAX_ROWS = 2000;
 
-const DASH = "[-\\u2010-\\u2015\\u2212~]"; // - ‐ ‑ ‒ – — ― − ~
-const RANGE_SEP = `(?:${DASH}|đến)`;
 const NUM = "(\\d+(?:[.,]\\d+)?)";
 
 /** NFC + thường + gộp khoảng trắng (kể cả khoảng trắng không ngắt) để so khớp. */
@@ -89,34 +84,19 @@ function parseConfidence(raw: string): { ok: true; value: number } | { ok: false
   return { ok: true, value: v };
 }
 
-function parseInts(m: RegExpExecArray): [number, number] {
-  return [Number(m[1]), Number(m[2])];
-}
+/** Độ dài tối đa của cột văn bản (Chu kỳ dự kiến, Thời điểm đẹp), tính theo ký tự sau khi gộp khoảng trắng. */
+export const LUCKY_TIME_TEXT_MAX = 100;
 
-function parseCircle(raw: string): { ok: true; from: number; to: number } | { ok: false; reason: string } {
-  const m = new RegExp(`^(\\d+)\\s*${RANGE_SEP}\\s*(\\d+)\\s*(?:vòng)?$`).exec(norm(raw));
-  if (!m) return { ok: false, reason: `Chu kỳ dự kiến không hợp lệ: "${raw}" (ví dụ "20 - 30 vòng")` };
-  const [from, to] = parseInts(m);
-  if (from > to) return { ok: false, reason: `Chu kỳ dự kiến: giá trị đầu lớn hơn giá trị sau: "${raw}"` };
-  return { ok: true, from, to };
-}
-
-type RangeParse =
-  | { ok: true; kind: "range"; from: number; to: number }
-  | { ok: true; kind: "next"; circles: number }
-  | { ok: false; reason: string };
-
-function parseRange(raw: string): RangeParse {
-  const s = norm(raw);
-  let m = new RegExp(`^(\\d+)\\s*${RANGE_SEP}\\s*(\\d+)\\s*phút$`).exec(s);
-  if (m) {
-    const [from, to] = parseInts(m);
-    if (from > to) return { ok: false, reason: `Thời điểm đẹp: giá trị đầu lớn hơn giá trị sau: "${raw}"` };
-    return { ok: true, kind: "range", from, to };
-  }
-  m = /^(\d+)\s*vòng\s*tiếp\s*theo$/.exec(s);
-  if (m) return { ok: true, kind: "next", circles: Number(m[1]) };
-  return { ok: false, reason: `Thời điểm đẹp không hợp lệ: "${raw}" (ví dụ "1 - 4 phút" hoặc "5 vòng tiếp theo")` };
+/**
+ * Cột văn bản tự do: bỏ khoảng trắng đầu / cuối, gộp mọi dãy khoảng trắng (kể cả xuống dòng, tab của ô Excel) thành MỘT dấu cách;
+ * còn ký tự điều khiển khác (NUL, ESC, ... U+0000–U+001F, U+007F–U+009F) hoặc dài quá LUCKY_TIME_TEXT_MAX ký tự ⇒ lỗi.
+ */
+function parseText(raw: string, label: string): { ok: true; value: string } | { ok: false; reason: string } {
+  const value = raw.replace(/\s+/g, " ").trim();
+  if (/[\u0000-\u001f\u007f-\u009f]/.test(value)) return { ok: false, reason: `${label} chứa ký tự điều khiển không hợp lệ` };
+  const len = Array.from(value).length;
+  if (len > LUCKY_TIME_TEXT_MAX) return { ok: false, reason: `${label} dài ${len} ký tự (tối đa ${LUCKY_TIME_TEXT_MAX})` };
+  return { ok: true, value };
 }
 
 function parseRtp(raw: string): { ok: true; value: number } | { ok: false; reason: string } {
@@ -127,19 +107,16 @@ function parseRtp(raw: string): { ok: true; value: number } | { ok: false; reaso
   return { ok: true, value: v };
 }
 
-/** Giá trị cột Game nghĩa là lịch dùng chung. */
-export const LUCKY_TIME_ALL_GAMES = "Tất cả";
-
 const KEYS = Object.keys(LUCKY_TIME_COLUMNS) as LuckyTimeColumnKey[];
 
 /**
  * Tách bảng text thành các dòng lucky time. `table[0]` là header (dòng đầu tiên có ô không trống; dòng trống phía trên được bỏ qua nhưng vẫn tính vào số dòng).
  * firstRow: số dòng (trong file) của `table[0]`, mặc định 1.
- * games: tên các category hợp lệ (nguồn: API / danh sách category). Có truyền ⇒ cột Game phải khớp một tên (không phân biệt hoa / thường, khoảng trắng thừa) hoặc "Tất cả", `data.game` là tên chuẩn trong danh sách; không khớp ⇒ lỗi dòng.
+ * resolveGame: đổi chữ trong cột Game thành MÃ game (xem `resolveNoHuGame`: so khớp BẰNG NHAU sau chuẩn hóa với tên vi / en / MÃ, không contains); null ⇒ lỗi dòng (kèm giá trị gốc). Trình duyệt và server dùng CHUNG hàm này. Không truyền ⇒ giữ chữ gốc.
  * Trùng giờ được xét RIÊNG cho từng game.
  * Dòng trống hoàn toàn bị bỏ qua. Hai dòng trùng giờ ⇒ dòng sau báo lỗi. Thiếu cột bắt buộc ⇒ lỗi cả file (rows rỗng).
  */
-export function parseLuckyTimeTable(table: string[][], firstRow = 1, games?: readonly string[]): LuckyTimeParsed {
+export function parseLuckyTimeTable(table: string[][], firstRow = 1, resolveGame?: (raw: string) => string | null): LuckyTimeParsed {
   const out: LuckyTimeParsed = { rows: [], issues: [], preview: [] };
   const blank = (r: string[]) => r.every((c) => (c ?? "").toString().trim() === "");
   const headerAt = table.findIndex((r) => !blank(r));
@@ -165,7 +142,6 @@ export function parseLuckyTimeTable(table: string[][], firstRow = 1, games?: rea
     return out;
   }
 
-  const gameByNorm = new Map((games ?? []).map((g) => [norm(g), g]));
   const seenTime = new Map<string, number>(); // khóa: game + giờ
   let dataRows = 0;
   for (let i = headerAt + 1; i < table.length; i++) {
@@ -193,18 +169,12 @@ export function parseLuckyTimeTable(table: string[][], firstRow = 1, games?: rea
     const data: Partial<LuckyTimeRow> = { indicator: raw.indicator === "" ? null : raw.indicator };
     let gameKey: string | null = null;
     if (raw.game !== "") {
-      const g = norm(raw.game);
-      if (g === norm(LUCKY_TIME_ALL_GAMES)) {
-        data.game = null;
-        gameKey = "";
-      } else if (!games) {
-        data.game = raw.game;
-        gameKey = g;
-      } else if (gameByNorm.has(g)) {
-        data.game = gameByNorm.get(g)!;
-        gameKey = g;
+      const code = resolveGame ? resolveGame(raw.game) : raw.game;
+      if (code === null) {
+        fail("game", `Game không khớp: "${raw.game}" (dùng đúng tên tiếng Việt, tiếng Anh hoặc mã của game)`);
       } else {
-        fail("game", `Game không tồn tại: "${raw.game}" (hợp lệ: ${[...games, LUCKY_TIME_ALL_GAMES].map((x) => `"${x}"`).join(", ")})`);
+        data.game = code;
+        gameKey = code;
       }
     }
     if (raw.time !== "") {
@@ -226,25 +196,14 @@ export function parseLuckyTimeTable(table: string[][], firstRow = 1, games?: rea
       else data.confidence = r.value;
     }
     if (raw.circle !== "") {
-      const r = parseCircle(raw.circle);
+      const r = parseText(raw.circle, "Chu kỳ dự kiến");
       if (!r.ok) fail("circle", r.reason);
-      else {
-        data.circle_est_from = r.from;
-        data.circle_est_to = r.to;
-      }
+      else data.circle_est_text = r.value;
     }
     if (raw.range !== "") {
-      const r = parseRange(raw.range);
+      const r = parseText(raw.range, "Thời điểm đẹp");
       if (!r.ok) fail("range", r.reason);
-      else if (r.kind === "range") {
-        data.range_lucky_time_from = r.from;
-        data.range_lucky_time_to = r.to;
-        data.trace_next_circle = null;
-      } else {
-        data.range_lucky_time_from = null;
-        data.range_lucky_time_to = null;
-        data.trace_next_circle = r.circles;
-      }
+      else data.lucky_time_text = r.value;
     }
     if (raw.rtp !== "") {
       const r = parseRtp(raw.rtp);
