@@ -12,3 +12,9 @@ export const getMe = async (): Promise<Me> => {
 
 /** "1250000" → "1,250,000" (chỉ xử lý chuỗi, không ép sang số). */
 export const formatBalance = (raw: string): string => raw.replace(/\B(?=(\d{3})+(?!\d))/g, ",");
+
+/** Phát sau khi server vừa trừ điểm của user (header lắng nghe để làm mới số dư ngay). */
+export const BALANCE_CHANGED_EVENT = "portal:balance-changed";
+export const notifyBalanceChanged = (): void => {
+  if (typeof window !== "undefined") window.dispatchEvent(new Event(BALANCE_CHANGED_EVENT));
+};
