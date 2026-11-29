@@ -13,8 +13,8 @@ const MAX_ISSUES_RETURNED = 200;
 
 export type LuckyTimeItem = {
   lucky_time_id: string; category_id: string; category_name: string; /* MÃ game; tên hiển thị tra ở NO_HU_GAMES */ time_lucky: string;
-  confidence: number | null; indicator: string | null; circle_est_from: number | null; circle_est_to: number | null;
-  range_lucky_time_from: number | null; range_lucky_time_to: number | null; trace_next_circle: number | null; fluctuations_rtp: number | null;
+  confidence: number | null; indicator: string | null;
+  circle_est_text: string | null; lucky_time_text: string | null; fluctuations_rtp: number | null;
 };
 
 @Injectable()
@@ -25,8 +25,7 @@ export class LuckyTimeService {
     const rows: (Omit<LuckyTimeItem, "fluctuations_rtp"> & { fluctuations_rtp: string | null })[] = await this.ds.query(
       `-- top-level: SELECT
        SELECT lt.lucky_time_id, lt.category_id, c.category_name, to_char(lt.time_lucky, 'HH24:MI') AS time_lucky, lt.confidence, lt.indicator,
-              lt.circle_est_from, lt.circle_est_to, lt.range_lucky_time_from, lt.range_lucky_time_to, lt.trace_next_circle,
-              lt.fluctuations_rtp::text AS fluctuations_rtp
+              lt.circle_est_text, lt.lucky_time_text, lt.fluctuations_rtp::text AS fluctuations_rtp
        FROM lucky_time lt JOIN categories c ON c.category_id = lt.category_id
        WHERE lt.replaced_at IS NULL AND c.lobby_id = $1 AND ($2::uuid IS NULL OR lt.category_id = $2::uuid)
        ORDER BY c.sort_order NULLS LAST, c.category_name, lt.time_lucky`,
@@ -69,13 +68,11 @@ export class LuckyTimeService {
         replaced += old.length;
         const d = rows.map((r) => r.data);
         await m.query(
-          `INSERT INTO lucky_time (category_id, time_lucky, confidence, indicator, circle_est_from, circle_est_to,
-                                   range_lucky_time_from, range_lucky_time_to, trace_next_circle, fluctuations_rtp)
-           SELECT $1::uuid, t.* FROM unnest($2::time[], $3::int[], $4::text[], $5::int[], $6::int[], $7::int[], $8::int[], $9::int[], $10::numeric[])
-             AS t(time_lucky, confidence, indicator, circle_est_from, circle_est_to, range_from, range_to, trace_next_circle, rtp)`,
+          `INSERT INTO lucky_time (category_id, time_lucky, confidence, indicator, circle_est_text, lucky_time_text, fluctuations_rtp)
+           SELECT $1::uuid, t.* FROM unnest($2::time[], $3::int[], $4::text[], $5::text[], $6::text[], $7::numeric[])
+             AS t(time_lucky, confidence, indicator, circle_est_text, lucky_time_text, rtp)`,
           [categoryId, d.map((x) => x.time_lucky), d.map((x) => x.confidence), d.map((x) => x.indicator),
-            d.map((x) => x.circle_est_from), d.map((x) => x.circle_est_to), d.map((x) => x.range_lucky_time_from),
-            d.map((x) => x.range_lucky_time_to), d.map((x) => x.trace_next_circle), d.map((x) => x.fluctuations_rtp)]);
+            d.map((x) => x.circle_est_text), d.map((x) => x.lucky_time_text), d.map((x) => x.fluctuations_rtp)]);
       }
       return { categories: byCategory.size, rows: parsed.rows.length, replaced };
     });

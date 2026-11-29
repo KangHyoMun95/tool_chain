@@ -9,11 +9,8 @@ import { notifyBalanceChanged } from "./me";
 export type LuckyDetails = {
   confidence: number;            // 0..100
   indicator: string | null;      // "Xu hướng hiện tại"
-  circleFrom: number | null;     // "Chu kỳ dự kiến" (vòng)
-  circleTo: number | null;
-  rangeFrom: number | null;      // "Thời điểm đẹp" dạng phút
-  rangeTo: number | null;
-  traceNextCircle: number | null; // "Thời điểm đẹp" dạng "N vòng tiếp theo" (ưu tiên hơn range khi có)
+  circleText: string | null;     // "Chu kỳ dự kiến": văn bản từ file (vd "20 - 30 vòng"), hiển thị nguyên văn
+  luckyTimeText: string | null;  // "Thời điểm đẹp": văn bản từ file (vd "Trong 10 phút tiếp theo"), hiển thị nguyên văn
   rtp: number | null;            // "Biến động RTP" (%)
 };
 
@@ -35,8 +32,7 @@ export const HISTORY_ROWS = 15;
 const NEXT_PADDING_MS = 700;
 
 type ApiDetails = {
-  confidence: number; indicator: string | null; circle_from: number | null; circle_to: number | null;
-  range_from: number | null; range_to: number | null; trace_next_circle: number | null; rtp: number | null;
+  confidence: number; indicator: string | null; circle_est_text: string | null; lucky_time_text: string | null; rtp: number | null;
 };
 type ApiWindow = {
   schedule_empty: boolean; lucky_time_id: string | null; time_lucky: string | null;
@@ -44,8 +40,7 @@ type ApiWindow = {
 };
 
 const toDetails = (d: ApiDetails): LuckyDetails => ({
-  confidence: d.confidence, indicator: d.indicator, circleFrom: d.circle_from, circleTo: d.circle_to,
-  rangeFrom: d.range_from, rangeTo: d.range_to, traceNextCircle: d.trace_next_circle, rtp: d.rtp,
+  confidence: d.confidence, indicator: d.indicator, circleText: d.circle_est_text, luckyTimeText: d.lucky_time_text, rtp: d.rtp,
 });
 
 export async function fetchLuckyWindow(categoryId: string): Promise<LuckyWindow> {

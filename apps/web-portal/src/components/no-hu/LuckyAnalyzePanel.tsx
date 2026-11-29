@@ -52,10 +52,9 @@ export function LuckyAnalyzePanel({ categoryId, luckyTimeId, details, scheduleEm
   };
 
   if (details) {
-    const best = details.traceNextCircle != null
-      ? t("noHu.nextRounds", { count: details.traceNextCircle })
-      : details.rangeFrom != null && details.rangeTo != null ? t("noHu.withinMinutes", { from: details.rangeFrom, to: details.rangeTo }) : "";
-    const cycle = details.circleFrom != null && details.circleTo != null ? t("noHu.cycleRange", { from: details.circleFrom, to: details.circleTo }) : "";
+    // Hai ô này là văn bản HOST nhập trong file, hiển thị nguyên văn (không dịch, không ghép số).
+    const best = details.luckyTimeText ?? "";
+    const cycle = details.circleText ?? "";
     return (
       <div className="flex flex-col items-center gap-5 md:flex-row md:items-stretch">
         <LuckyGauge percent={details.confidence} />

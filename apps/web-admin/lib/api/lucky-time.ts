@@ -71,9 +71,6 @@ export async function importLuckyTimeFile(file: File, headerRow = 1): Promise<Im
 
 // ---- Định dạng hiển thị (dùng chung hai trang) ----
 export const formatConfidence = (v: number | null) => (v === null ? '—' : `${v}%`);
-export const formatCircle = (r: Pick<LuckyTimeRow, 'circle_est_from' | 'circle_est_to'>) => `${r.circle_est_from} - ${r.circle_est_to} vòng`;
-export const formatRange = (r: Pick<LuckyTimeRow, 'range_lucky_time_from' | 'range_lucky_time_to' | 'trace_next_circle'>) =>
-  r.range_lucky_time_from !== null && r.range_lucky_time_to !== null
-    ? `${r.range_lucky_time_from} - ${r.range_lucky_time_to} phút`
-    : r.trace_next_circle !== null ? `${r.trace_next_circle} vòng tiếp theo` : '—';
+/** Chu kỳ dự kiến / Thời điểm đẹp là văn bản tự do từ file: hiển thị nguyên văn, trống ⇒ "—". */
+export const formatText = (v: string | null) => (v === null || v === '' ? '—' : v);
 export const formatRtp = (v: number | null) => (v === null ? '—' : `${v}%`);

@@ -13,9 +13,9 @@ export const HISTORY_ROWS = 15;
 
 export type LuckyDetails = {
   confidence: number; indicator: string | null;
-  circle_from: number | null; circle_to: number | null;
-  range_from: number | null; range_to: number | null;
-  trace_next_circle: number | null; rtp: number | null;
+  circle_est_text: string | null;   // "Chu kỳ dự kiến" (văn bản)
+  lucky_time_text: string | null;   // "Thời điểm đẹp" (văn bản)
+  rtp: number | null;
 };
 export type LuckyWindow = {
   schedule_empty: boolean;
@@ -29,9 +29,7 @@ export type LuckyWindow = {
 
 type Row = {
   lucky_time_id: string; time_lucky: string; confidence: number | null; indicator: string | null;
-  circle_est_from: number | null; circle_est_to: number | null;
-  range_lucky_time_from: number | null; range_lucky_time_to: number | null;
-  trace_next_circle: number | null; fluctuations_rtp: string | null;
+  circle_est_text: string | null; lucky_time_text: string | null; fluctuations_rtp: string | null;
 };
 type Located = { rows: Row[]; cur: number; nextAt: number; luckyDate: string; serverTime: number } | null;
 
@@ -71,8 +69,7 @@ export class NoHuService implements OnModuleInit {
   /** Lịch đang hiệu lực + dòng hiện tại / kế tiếp. null = category chưa có lịch. */
   private async locate(categoryId: string): Promise<Located> {
     const rows: Row[] = await this.ds.query(
-      `SELECT lucky_time_id, to_char(time_lucky, 'HH24:MI:SS') AS time_lucky, confidence, indicator, circle_est_from, circle_est_to,
-              range_lucky_time_from, range_lucky_time_to, trace_next_circle, fluctuations_rtp::text AS fluctuations_rtp
+      `SELECT lucky_time_id, to_char(time_lucky, 'HH24:MI:SS') AS time_lucky, confidence, indicator, circle_est_text, lucky_time_text, fluctuations_rtp::text AS fluctuations_rtp
        FROM lucky_time WHERE category_id = $1 AND replaced_at IS NULL ORDER BY time_lucky`,
       [categoryId]);
     if (rows.length === 0) return null;
@@ -101,9 +98,7 @@ export class NoHuService implements OnModuleInit {
   private toDetails(r: Row): LuckyDetails {
     return {
       confidence: r.confidence ?? 0, indicator: r.indicator,
-      circle_from: r.circle_est_from, circle_to: r.circle_est_to,
-      range_from: r.range_lucky_time_from, range_to: r.range_lucky_time_to,
-      trace_next_circle: r.trace_next_circle, rtp: r.fluctuations_rtp === null ? null : Number(r.fluctuations_rtp),
+      circle_est_text: r.circle_est_text, lucky_time_text: r.lucky_time_text, rtp: r.fluctuations_rtp === null ? null : Number(r.fluctuations_rtp),
     };
   }
 
