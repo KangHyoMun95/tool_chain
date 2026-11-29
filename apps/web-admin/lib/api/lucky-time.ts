@@ -54,9 +54,10 @@ export class LuckyTimeImportError extends Error {
  * Gửi chính file đã chọn; server tự đọc và kiểm tra lại (không tin kết quả xem trước ở trình duyệt). Với MỖI game có trong file, lịch đang
  * hiệu lực của game đó được thay (replaced_at = now() rồi thêm dòng mới); game không có trong file giữ nguyên.
  */
-export async function importLuckyTimeFile(file: File): Promise<ImportResult> {
+export async function importLuckyTimeFile(file: File, headerRow = 1): Promise<ImportResult> {
   const form = new FormData();
   form.append('file', file);
+  form.append('header_row', String(headerRow));
   try {
     return await apiFetch<ImportResult>('/lucky-time/import', { method: 'POST', body: form });
   } catch (e) {

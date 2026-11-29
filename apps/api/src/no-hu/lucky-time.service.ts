@@ -38,14 +38,14 @@ export class LuckyTimeService {
    * Đọc + kiểm tra file; mỗi dòng bắt buộc thuộc một category của lobby NỔ HŨ (cột "Tên game" khớp BẰNG NHAU sau chuẩn hóa với tên vi / en / MÃ). Một transaction: với MỖI category có mặt
    * trong file, đánh dấu replaced_at các dòng đang hiệu lực của nó rồi thêm dòng mới; category không có trong file giữ nguyên.
    */
-  async importFile(data: Buffer): Promise<{ categories: number; rows: number; replaced: number }> {
+  async importFile(data: Buffer, headerRow = 1): Promise<{ categories: number; rows: number; replaced: number }> {
     const cats: { category_id: string; category_name: string }[] = await this.ds.query(
       `SELECT category_id, category_name FROM categories WHERE lobby_id = $1 AND status <> 'ARCHIVE' ORDER BY category_name`, [NO_HU_LOBBY_ID]);
     const idByName = new Map(cats.map((c) => [c.category_name, c.category_id]));
     // Chữ trong file → MÃ game (tên vi / en / MÃ, so khớp bằng nhau), game phải có category trong DB; cùng hàm với trình duyệt.
     const resolveGame = createGameResolver(cats.map((c) => c.category_name));
 
-    const parsed = readLuckyTimeFile(data, resolveGame);
+    const parsed = readLuckyTimeFile(data, resolveGame, headerRow);
     if (parsed.issues.length > 0 || parsed.rows.length === 0) {
       throw new BadRequestException({
         code: "IMPORT_INVALID", message: "File không hợp lệ, chưa ghi gì",

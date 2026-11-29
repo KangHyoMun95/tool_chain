@@ -1,7 +1,7 @@
 'use client';
 
-import { useState } from 'react';
-import { Alert, App, Button, Space, Table, Tag, Typography, Upload } from 'antd';
+import { useRef, useState } from 'react';
+import { Alert, App, Button, InputNumber, Space, Table, Tag, Typography, Upload } from 'antd';
 import type { ColumnsType } from 'antd/es/table';
 import { InboxOutlined } from '@ant-design/icons';
 import { createGameResolver, LUCKY_TIME_COLUMNS, type LuckyTimeColumnKey, type LuckyTimeParsed } from '@toolhackchain/shared';
@@ -16,6 +16,8 @@ export function LuckyTimeImport() {
   const gameNames = (categories ?? []).map((c) => c.name);
   const resolveGame = createGameResolver((categories ?? []).map((c) => c.code));
   const [file, setFile] = useState<File | null>(null);
+  const [headerRow, setHeaderRow] = useState(1);   // số dòng chứa header trong file (1 = dòng đầu); các dòng phía trên bị bỏ qua
+  const readSeq = useRef(0);   // bỏ kết quả đọc cũ khi đổi file / dòng header liên tiếp
   const [serverIssues, setServerIssues] = useState<string[]>([]);
   const [fileName, setFileName] = useState<string | null>(null);
   const [parsed, setParsed] = useState<LuckyTimeParsed | null>(null);
@@ -25,7 +27,8 @@ export function LuckyTimeImport() {
   const fileIssues = parsed?.issues.filter((i) => i.row === null || parsed.preview.length === 0) ?? [];
   const blocked = !parsed || parsed.issues.length > 0 || parsed.rows.length === 0;
 
-  async function readFile(file: File) {
+  async function readFile(file: File, header: number) {
+    const seq = ++readSeq.current;
     setReading(true);
     setFileName(file.name);
     setFile(file);
@@ -34,9 +37,10 @@ export function LuckyTimeImport() {
     try {
       // Tải thư viện đọc bảng tính khi cần (không đưa vào bundle trang khác).
       const { readLuckyTimeFile } = await import('@toolhackchain/shared/lucky-time-file');
-      setParsed(readLuckyTimeFile(await file.arrayBuffer(), resolveGame));
+      const result = readLuckyTimeFile(await file.arrayBuffer(), resolveGame, header);
+      if (seq === readSeq.current) setParsed(result);
     } finally {
-      setReading(false);
+      if (seq === readSeq.current) setReading(false);
     }
   }
 
@@ -51,7 +55,7 @@ export function LuckyTimeImport() {
       onOk: async () => {
         setImporting(true);
         try {
-          const res = await importLuckyTimeFile(file);
+          const res = await importLuckyTimeFile(file, headerRow);
           setServerIssues([]);
           message.success(`Đã import ${res.rows} dòng cho ${res.categories} game (thay thế ${res.replaced} dòng cũ).`);
         } catch (e) {
@@ -95,19 +99,35 @@ export function LuckyTimeImport() {
         message="Import sẽ THAY THẾ lịch hiện tại của MỌI game có trong file."
         description={`Cột "Tên game" của mỗi dòng bắt buộc là một game của lobby NỔ HŨ (tên tiếng Việt, tiếng Anh hoặc mã; không phân biệt hoa / thường / dấu): ${gameNames.join(', ') || 'đang tải...'}. Game không có trong file giữ nguyên. Lịch cũ không bị xóa, chỉ được đánh dấu đã thay thế.`}
       />
+      <Space>
+        <span>Dòng chứa header trong file:</span>
+        <InputNumber
+          min={1}
+          max={1000}
+          precision={0}
+          value={headerRow}
+          disabled={reading || importing}
+          onChange={(v) => {
+            const next = typeof v === 'number' && v >= 1 ? Math.floor(v) : 1;
+            setHeaderRow(next);
+            if (file) void readFile(file, next);   // đọc lại file đã chọn với dòng header mới
+          }}
+        />
+        <Typography.Text type="secondary">Mặc định 1. Các dòng phía trên dòng header bị bỏ qua.</Typography.Text>
+      </Space>
       <Upload.Dragger
         accept=".xlsx,.xls,.csv,.ods,.xlsm"
         maxCount={1}
         showUploadList={false}
         beforeUpload={(file) => {
-          void readFile(file);
+          void readFile(file, headerRow);
           return false;
         }}
         disabled={reading || !categories}
       >
         <p className="ant-upload-drag-icon"><InboxOutlined /></p>
         <p className="ant-upload-text">{reading ? 'Đang đọc file...' : (fileName ?? 'Chọn hoặc kéo thả file (xlsx, xls, csv)')}</p>
-        <p className="ant-upload-hint">Dòng đầu là header: {KEYS.map((k) => LUCKY_TIME_COLUMNS[k]).join(' | ')}</p>
+        <p className="ant-upload-hint">Dòng header (mặc định dòng 1) gồm: {KEYS.map((k) => LUCKY_TIME_COLUMNS[k]).join(' | ')}</p>
       </Upload.Dragger>
 
       {categoriesFailed && <Alert type="error" showIcon message="Không tải được danh sách game. Tải lại trang để thử lại." />}

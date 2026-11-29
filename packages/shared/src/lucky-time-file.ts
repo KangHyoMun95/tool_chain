@@ -10,8 +10,16 @@ function failed(reason: string): LuckyTimeParsed {
   return { rows: [], preview: [], issues: [{ row: null, column: null, reason }] };
 }
 
-/** Đọc `data` (nội dung file) thành bảng text của sheet đầu tiên rồi parse. Lỗi đọc file ⇒ một lỗi cả file (không ném). */
-export function readLuckyTimeFile(data: ArrayBuffer | Uint8Array, resolveGame?: (raw: string) => string | null): LuckyTimeParsed {
+export const LUCKY_TIME_MAX_HEADER_ROW = 1000;
+
+/**
+ * Đọc `data` (nội dung file) thành bảng text của sheet đầu tiên rồi parse. Lỗi đọc file ⇒ một lỗi cả file (không ném).
+ * headerRow: số dòng (1 = dòng đầu của sheet, như Excel) chứa header, mặc định 1. Các dòng phía trên bị BỎ QUA (không kiểm tra); dòng đó trống ⇒ lỗi cả file.
+ */
+export function readLuckyTimeFile(data: ArrayBuffer | Uint8Array, resolveGame?: (raw: string) => string | null, headerRow = 1): LuckyTimeParsed {
+  if (!Number.isInteger(headerRow) || headerRow < 1 || headerRow > LUCKY_TIME_MAX_HEADER_ROW) {
+    return failed(`Dòng header phải là số nguyên từ 1 đến ${LUCKY_TIME_MAX_HEADER_ROW}`);
+  }
   const bytes = data instanceof Uint8Array ? data : new Uint8Array(data);
   if (bytes.byteLength === 0) return failed("File trống");
   if (bytes.byteLength > LUCKY_TIME_MAX_FILE_BYTES) return failed(`File quá lớn (tối đa ${LUCKY_TIME_MAX_FILE_BYTES / 1024 / 1024}MB)`);
@@ -32,7 +40,11 @@ export function readLuckyTimeFile(data: ArrayBuffer | Uint8Array, resolveGame?: 
     const firstRow = XLSX.utils.decode_range(ws["!ref"]).s.r + 1; // sheet có thể bắt đầu ở dòng > 1
     // raw:false ⇒ dùng chuỗi ĐÃ ĐỊNH DẠNG của ô (ô "99%" ra "99%", ô giờ ra "1:15") thay vì số thô.
     const table = XLSX.utils.sheet_to_json<unknown[]>(ws, { header: 1, raw: false, blankrows: true, defval: "" }).map((r) => r.map((c) => String(c ?? "")));
-    return parseLuckyTimeTable(table, firstRow, resolveGame);
+    const at = headerRow - firstRow;   // vị trí của dòng header trong `table`
+    if (at < 0 || at >= table.length || table[at].every((c) => c.trim() === "")) {
+      return failed(`Dòng ${headerRow} không có nội dung nên không phải dòng header`);
+    }
+    return parseLuckyTimeTable(table.slice(at), headerRow, resolveGame);
   } catch (e) {
     return failed(`Không đọc được file: ${e instanceof Error ? e.message : String(e)}`);
   }
