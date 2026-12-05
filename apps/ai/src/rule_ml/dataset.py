@@ -1,7 +1,7 @@
 # src/rule_ml/dataset.py
 # Dựng bảng mẫu (mỗi dòng = một thời điểm dự đoán, sau mỗi ván) từ game_sessions, chỉ dùng thông tin ĐÃ BIẾT tại thời điểm đó.
 #
-# Xử lý trong một shoe (segment), theo road_count; gap = (road_count sau - road_count trước) - 1 = số round bị thiếu:
+# Xử lý trong một shoe (segment), theo road_count (luật ở sequence.ShoeState); gap = (road_count sau - road_count trước) - 1 = số round bị thiếu:
 #   - ván trung lập (hòa / ignore_in_pattern / ký hiệu lạ): bỏ qua khi ghép cụm, đếm vào neu_after, chuỗi vẫn liên tục;
 #   - gap 1-2 trước một ván: nhiễu nhẹ, tính như trung lập (cộng vào neu_after), giữ mạch;
 #   - gap >= 3 trước một ván: NGẮT mạch (xóa lịch sử cầu, bắt đầu lại); gap_next >= 3 (round sắp dự đoán cách quá xa): bỏ cặp dự đoán đó.
@@ -11,13 +11,12 @@ import logging
 import pandas as pd
 
 from ..patterns.category_config import CategoryRegistry
-from .road import PATTERN_IDS, analyze, push_state
+from .features import feature_row
+from .road import analyze
+from .sequence import GAP_BREAK, ShoeState
 from .symbols import SymbolMap
 
 log = logging.getLogger("rule_ml")
-
-GAP_BREAK = 3       # gap >= 3: ngắt mạch
-GAP_NOISE = 1       # gap 1-2: nhiễu nhẹ
 
 
 def stream_symbols(df: pd.DataFrame, registry: CategoryRegistry) -> dict[str, tuple[str, SymbolMap]]:
@@ -47,32 +46,16 @@ def build_samples(df: pd.DataFrame, symbols: dict[str, tuple[str, SymbolMap]]) -
         rcs, raws = g["road_count"].tolist(), g["result"].tolist()
         shoe = g["road_shoe"].iloc[0] if "road_shoe" in g.columns else seg
         seg_time = g["created_at"].min()
-        runs: list[list[int]] = []
-        neu_after = 0
+        st = ShoeState()
         for i, (rc, raw) in enumerate(zip(rcs, raws)):
-            gap_prev = rc - rcs[i - 1] - 1 if i else 0
-            if gap_prev >= GAP_BREAK:
-                runs, neu_after = [], 0
-            elif gap_prev >= GAP_NOISE:
-                neu_after += gap_prev
-            state = sm.to_state(raw)
-            if state is None:
-                neu_after += 1
-            else:
-                push_state(runs, state)
-                neu_after = 0
-            if i + 1 >= len(rcs) or not runs:
+            st.feed(rc, sm.to_state(raw))
+            if i + 1 >= len(rcs) or not st.runs:
                 continue
-            gap_next = rcs[i + 1] - rc - 1
+            gap_next = st.gap_to(rcs[i + 1])
             target = sm.to_state(raws[i + 1])
             if gap_next >= GAP_BREAK or target is None:
                 continue
-            info = analyze(runs)
-            rows.append({
-                "category": category, "stream_id": str(sid), "shoe": shoe, "seg": seg, "seg_time": seg_time, "road_count": rcs[i + 1],
-                "prev_state": info.prev_state, "run_len": info.run_len, "neu_after": neu_after, "gap_next": gap_next,
-                "pattern_id": PATTERN_IDS.index(info.pattern_id), "pattern_name": info.pattern_id, "has_pattern": info.has_pattern,
-                "pattern_score": info.pattern_score, "completed_cycles": info.completed_cycles,
-                "rule_pred": info.rule_pred, "fallback_pred": info.fallback_pred, "target": target,
-            })
+            info = analyze(st.runs)
+            rows.append({"category": category, "stream_id": str(sid), "shoe": shoe, "seg": seg, "seg_time": seg_time, "road_count": rcs[i + 1],
+                         **feature_row(info, st.neu_after, gap_next), "pattern_name": info.pattern_id, "target": target})
     return pd.DataFrame(rows)

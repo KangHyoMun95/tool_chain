@@ -7,6 +7,7 @@ RUN pip install --no-cache-dir -r requirements.txt
 COPY apps/ai/main.py .
 COPY apps/ai/src/__init__.py src/
 COPY apps/ai/src/patterns src/patterns
+COPY apps/ai/src/rule_ml src/rule_ml
 # File định nghĩa category (config/categories/*.json): nạp + kiểm tra lúc khởi động, thiếu / sai thì AI không chạy
 COPY config config
 RUN useradd -m ai

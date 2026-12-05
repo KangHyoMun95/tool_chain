@@ -2,6 +2,7 @@
 # python main.py serve              chạy service (mặc định)
 # python main.py backtest [--source file|db] [--refresh] [--since YYYY-MM-DD] [--assume-category 'lobby|category' | --infer-category] [--half-life MINUTES] [--shoe-weight N] [--rule-weights 0.1,0.3] [--rules run,repeat,mirror] [--symmetric] [--shape-model Z,Z] [--structure N] [--shapes N [--shapes-file FILE]]
 # python main.py rule-ml [--source file|db] [--refresh] [--since YYYY-MM-DD] [--assume-category 'lobby|category' | --infer-category] [--test-ratio 0.2] [--ml-margin 0.05] [--log-steps N]
+# python main.py rule-ml-train [--out FILE] [--source file|db] [--refresh] [--since YYYY-MM-DD] [--test-ratio 0.2] [--ml-margin 0.05]   train + lưu model cho PREDICT_ENGINE=rule-ml-v1
 # python main.py verify             so khớp bảng đếm Redis với đếm brute-force từ DB
 # python main.py predict            in dự đoán một lần cho các stream đang hoạt động (cần DB)
 import argparse
@@ -39,6 +40,15 @@ def main() -> int:
     rm.add_argument("--test-ratio", type=float, default=0.2, help="tỉ lệ shoe mới nhất của mỗi category dùng làm test (0 < r < 1)")
     rm.add_argument("--ml-margin", type=float, default=0.05, help="ML chỉ ghi đè Rule khi |xác suất - ngưỡng| >= giá trị này")
     rm.add_argument("--log-steps", type=int, default=0, metavar="N", help="in N bước đầu của tập test (nhãn gốc: thực tế / rule / ml / chốt)")
+    rt = sub.add_parser("rule-ml-train", help="train HistGradientBoosting mỗi category và lưu model cho service (PREDICT_ENGINE=rule-ml-v1)")
+    rt.add_argument("--out", default=None, metavar="FILE", help="file artifact; mặc định env RULE_ML_MODEL_PATH hoặc models/rule_ml.joblib")
+    rt.add_argument("--source", choices=["file", "db"], default="db")
+    rt.add_argument("--refresh", action="store_true")
+    rt.add_argument("--since", default="2026-01-01", metavar="YYYY-MM-DD")
+    rt.add_argument("--assume-category", default=None, metavar="LOBBY|CATEGORY")
+    rt.add_argument("--infer-category", action="store_true")
+    rt.add_argument("--test-ratio", type=float, default=0.2, help="tỉ lệ shoe mới nhất dùng đo holdout (model lưu được train lại trên toàn bộ dữ liệu)")
+    rt.add_argument("--ml-margin", type=float, default=0.05, help="lưu vào artifact: ML chỉ ghi đè Rule khi |xác suất - ngưỡng| >= giá trị này")
     sub.add_parser("verify")
     pr = sub.add_parser("predict")
     pr.add_argument("--source", choices=["file", "db"], default="db")
@@ -106,6 +116,19 @@ def main() -> int:
             return 1
         rule_ml(registry, source=args.source, refresh=args.refresh, since=args.since, assume_category=assume, infer_category=args.infer_category,
                 test_ratio=args.test_ratio, ml_margin=args.ml_margin, log_steps=args.log_steps)
+    elif cmd == "rule-ml-train":
+        if not 0 < args.test_ratio < 1 or args.ml_margin < 0:
+            print("--test-ratio phải trong (0,1) và --ml-margin >= 0", file=sys.stderr)
+            return 1
+        assume = tuple(x.strip() for x in args.assume_category.split("|")) if args.assume_category else None
+        if (args.infer_category and (args.source != "db" or assume)) or (assume and (args.source != "db" or len(assume) != 2)):
+            print('--infer-category / --assume-category cần --source db (assume dạng "lobby|category", không dùng cùng nhau)', file=sys.stderr)
+            return 1
+        from pathlib import Path
+        from src.rule_ml.artifact import artifact_path
+        from src.rule_ml.train import main as rule_ml_train
+        return rule_ml_train(registry, Path(args.out) if args.out else artifact_path(), source=args.source, refresh=args.refresh, since=args.since,
+                             assume_category=assume, infer_category=args.infer_category, test_ratio=args.test_ratio, ml_margin=args.ml_margin)
     elif cmd == "verify":
         from src.patterns.verify import main as verify
         return verify(registry)

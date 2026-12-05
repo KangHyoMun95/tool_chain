@@ -23,6 +23,11 @@ AI_COUNTER_GROUP = "ai-counter"               # AI, trên ai:results
 AI_PREDICTOR_GROUP = "ai-predictor"           # AI, trên predict:requests
 
 MODEL_VERSION = "pattern-v1"
+RULE_ML_MODEL_VERSION = "rule-ml-v1"
+# Chọn nguồn dự đoán: env PREDICT_ENGINE (mặc định pattern-v1); key Redis này (nếu có) GHI ĐÈ env để bật / tắt rule-ml-v1 không cần restart.
+# Vận hành: `redis-cli SET ai:engine rule-ml-v1` / `DEL ai:engine`. Chỉ người vận hành ghi key này; AI chỉ đọc.
+AI_ENGINE_KEY = "ai:engine"
+ENGINES = (MODEL_VERSION, RULE_ML_MODEL_VERSION)
 # Namespace UUIDv5 của prediction_id = uuid5(PREDICTION_NAMESPACE, game_session_id). Không đổi.
 PREDICTION_NAMESPACE = uuid.UUID("d2ce63e1-76f4-498d-b5c7-67718f2a7f29")
 
@@ -97,6 +102,22 @@ class ChosenPattern(BaseModel):
     pct: dict[str, float]         # cùng khóa với counts của PatternRow
 
 
+Decider = Literal["rule_priority", "ml", "rule_weak_ml", "rule_no_model"]
+
+
+class RuleMlDetail(BaseModel):
+    """Chỉ có khi model_version = rule-ml-v1 (pattern-v1: None). Ký hiệu là ký hiệu GỐC của category."""
+    pattern_name: str             # BET_4PLUS | C_1_1 | C_1_2 | ... | UNSTABLE | NONE
+    completed_cycles: int
+    pattern_score: int
+    decider: Decider              # rule_priority: BET_4PLUS / C_1_1 | ml: ML đủ mạnh | rule_weak_ml: ML yếu, giữ Rule | rule_no_model: chưa có model
+    rule_pred: Symbol
+    ml_pred: Optional[Symbol]
+    ml_prob: Optional[float]      # P(ký hiệu predictable[1]); None khi chưa có model
+    threshold: Optional[float]
+    ml_margin: Optional[float]
+
+
 class PredictResult(_Msg):
     """AI -> API: kết quả dự đoán."""
     prediction_id: str
@@ -116,3 +137,4 @@ class PredictResult(_Msg):
     reason: Reason
     model_version: str
     created_at: str
+    rule_ml: Optional[RuleMlDetail] = None   # tùy chọn, tương thích ngược với pattern-v1

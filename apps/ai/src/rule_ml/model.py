@@ -6,11 +6,11 @@ import numpy as np
 import pandas as pd
 from sklearn.ensemble import HistGradientBoostingClassifier
 
+from .features import CATEGORICAL, FEATURES
 from .road import PRIORITY_PATTERNS
 
 log = logging.getLogger("rule_ml")
 
-FEATURES = ["prev_state", "run_len", "neu_after", "gap_next", "pattern_id", "has_pattern", "pattern_score", "completed_cycles", "rule_pred", "fallback_pred"]
 MIN_TRAIN = 200         # ít hơn: không train (category bị bỏ khỏi bảng ML)
 
 
@@ -25,6 +25,13 @@ def split_by_shoe(samples: pd.DataFrame, test_ratio: float) -> pd.Series:
     return is_test
 
 
+def fit_model(train: pd.DataFrame) -> tuple[HistGradientBoostingClassifier, float]:
+    """(mô hình, ngưỡng cân bằng). Ngưỡng = tỉ lệ lớp 1 của TẬP TRAIN: xác suất >= ngưỡng ⇒ dự đoán 1."""
+    model = HistGradientBoostingClassifier(max_depth=4, learning_rate=0.05, max_iter=200, categorical_features=[FEATURES.index(c) for c in CATEGORICAL], random_state=42)
+    model.fit(train[FEATURES], train["target"])
+    return model, float(train["target"].mean())
+
+
 def fit_predict(samples: pd.DataFrame, test_ratio: float, ml_margin: float) -> pd.DataFrame:
     """Thêm cột is_test, ml_prob (P(trạng thái kế = 1)), threshold, ml_pred, ml_strong, final_pred. Category thiếu dữ liệu train bị loại."""
     samples = samples.copy()
@@ -35,10 +42,7 @@ def fit_predict(samples: pd.DataFrame, test_ratio: float, ml_margin: float) -> p
         if len(train) < MIN_TRAIN or train["target"].nunique() < 2 or test.empty:
             log.warning("Category %s: bỏ qua ML (train %d mẫu, test %d mẫu; cần train >= %d và đủ hai lớp)", category, len(train), len(test), MIN_TRAIN)
             continue
-        model = HistGradientBoostingClassifier(max_depth=4, learning_rate=0.05, max_iter=200, categorical_features=[FEATURES.index("pattern_id")], random_state=42)
-        model.fit(train[FEATURES], train["target"])
-        # Ngưỡng cân bằng = tỉ lệ lớp 1 của TẬP TRAIN (không nhìn test): xác suất >= ngưỡng ⇒ dự đoán 1.
-        threshold = float(train["target"].mean())
+        model, threshold = fit_model(train)
         g = g.copy()
         g["ml_prob"] = model.predict_proba(g[FEATURES])[:, 1]
         g["threshold"] = threshold

@@ -17,3 +17,5 @@ coverage/
 **/.idea
 **/__pycache__
 **/ai/**/data
+# model rule-ml (artifact joblib, sinh bằng rule-ml-train)
+**/ai/models/

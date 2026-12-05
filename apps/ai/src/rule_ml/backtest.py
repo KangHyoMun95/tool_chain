@@ -38,6 +38,23 @@ def print_steps(test: pd.DataFrame, symbols: dict[str, tuple[str, SymbolMap]], l
               f"{' mạnh' if r['ml_strong'] else ''} | chốt {mark(r['final_pred'])}")
 
 
+def report(test: pd.DataFrame, res: pd.DataFrame) -> None:
+    prio = test["pattern_name"].isin(PRIORITY_PATTERNS)
+    base_prev = (test["fallback_pred"] == test["target"]).mean()
+    base_major = np.mean([(g["target"] == round(res[(res["category"] == c) & ~res["is_test"]]["target"].mean())).mean() for c, g in test.groupby("category")])
+    print(pd.DataFrame([_block("TẤT CẢ", test), _block("nhóm ưu tiên Rule (BET_4PLUS, C_1_1)", test[prio]),
+                        _block("nhóm xét ML (còn lại)", test[~prio]), _block("  trong đó ML đủ mạnh (áp dụng)", test[~prio & test["ml_strong"]]),
+                        _block("  trong đó ML yếu (giữ Rule)", test[~prio & ~test["ml_strong"]])]).to_string(index=False))
+    print(f"\nĐối chứng (cùng tập test): giữ kết quả trước {_pct(base_prev)} | luôn chọn lớp nhiều hơn của train {_pct(base_major)}")
+
+    by = test.groupby("pattern_name").apply(lambda t: pd.Series({"số ván": len(t), "% đúng Rule": t["rule_pred"].eq(t["target"]).mean(),
+                                                                  "% đúng ML": t["ml_pred"].eq(t["target"]).mean(), "% đúng Rule+ML": t["final_pred"].eq(t["target"]).mean()}),
+                                           include_groups=False)
+    print("\nTheo loại cầu:")
+    print(by.round(4).to_string())
+    print("\nLưu ý: sai số ± là khoảng 95% của % đúng Rule+ML; nếu khoảng này còn chứa 50% hoặc chứa % của đối chứng thì chưa có bằng chứng hơn ngẫu nhiên.")
+
+
 def main(registry: CategoryRegistry, source: str = "file", refresh: bool = False, since: str = "2026-01-01", assume_category: tuple[str, str] | None = None,
          infer_category: bool = False, test_ratio: float = 0.2, ml_margin: float = 0.05, log_steps: int = 0) -> None:
     df = load_sessions(since=since, source=source, refresh=refresh, assume_category=("?", "?") if infer_category else assume_category)
@@ -60,17 +77,4 @@ def main(registry: CategoryRegistry, source: str = "file", refresh: bool = False
         print_steps(test, symbols, log_steps)
         print()
 
-    prio = test["pattern_name"].isin(PRIORITY_PATTERNS)
-    base_prev = (test["fallback_pred"] == test["target"]).mean()
-    base_major = np.mean([(g["target"] == round(res[(res["category"] == c) & ~res["is_test"]]["target"].mean())).mean() for c, g in test.groupby("category")])
-    print(pd.DataFrame([_block("TẤT CẢ", test), _block("nhóm ưu tiên Rule (BET_4PLUS, C_1_1)", test[prio]),
-                        _block("nhóm xét ML (còn lại)", test[~prio]), _block("  trong đó ML đủ mạnh (áp dụng)", test[~prio & test["ml_strong"]]),
-                        _block("  trong đó ML yếu (giữ Rule)", test[~prio & ~test["ml_strong"]])]).to_string(index=False))
-    print(f"\nĐối chứng (cùng tập test): giữ kết quả trước {_pct(base_prev)} | luôn chọn lớp nhiều hơn của train {_pct(base_major)}")
-
-    by = test.groupby("pattern_name").apply(lambda t: pd.Series({"số ván": len(t), "% đúng Rule": t["rule_pred"].eq(t["target"]).mean(),
-                                                                  "% đúng ML": t["ml_pred"].eq(t["target"]).mean(), "% đúng Rule+ML": t["final_pred"].eq(t["target"]).mean()}),
-                                           include_groups=False)
-    print("\nTheo loại cầu:")
-    print(by.round(4).to_string())
-    print("\nLưu ý: sai số ± là khoảng 95% của % đúng Rule+ML; nếu khoảng này còn chứa 50% hoặc chứa % của đối chứng thì chưa có bằng chứng hơn ngẫu nhiên.")
+    report(test, res)
