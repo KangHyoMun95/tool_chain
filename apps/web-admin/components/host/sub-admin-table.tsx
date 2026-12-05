@@ -16,6 +16,7 @@ import {
   StopOutlined,
 } from '@ant-design/icons';
 import Link from 'next/link';
+import { CopyablePhone } from '../shared/copyable-phone';
 import { MAIN_ADMIN_USER_ID } from '@toolhackchain/shared';
 import { AccountStatus } from '@/lib/legacy-types';
 import { ApiError } from '@/lib/api/client';
@@ -116,7 +117,7 @@ export function SubAdminTable() {
       title: (_, type) => (type === 'form' ? 'Tên / Số điện thoại' : 'Số điện thoại'),
       dataIndex: 'phoneNumber',
       ellipsis: true,
-      renderText: (v) => v || '—',
+      render: (_, row) => <CopyablePhone value={row.phoneNumber} />,
     },
     {
       title: 'Vai trò',
