@@ -16,6 +16,7 @@ import {
   StopOutlined,
 } from '@ant-design/icons';
 import Link from 'next/link';
+import { CopyablePhone } from '../shared/copyable-phone';
 import { AccountStatus } from '@/lib/legacy-types';
 import {
   useActivateUser,
@@ -108,7 +109,7 @@ export function UserTable() {
       title: (_, type) => (type === 'form' ? 'Tên / Số điện thoại' : 'Số điện thoại'),
       dataIndex: 'phoneNumber',
       ellipsis: true,
-      renderText: (v) => v || '—',
+      render: (_, row) => <CopyablePhone value={row.phoneNumber} />,
     },
     {
       title: 'Vai trò',
