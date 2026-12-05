@@ -47,12 +47,11 @@ def predict_live(cfg: CategoryConfig, sm: SymbolMap, rounds: dict[int, str], rou
         return LivePick("NOT_ENOUGH_HISTORY", tail, log=f"rule-ml: không dự đoán ({why})")
 
     info = analyze(st.runs)
-    cm = (art or {}).get("models", {}).get(cfg.key)
     prob = threshold = None
     margin = float((art or {}).get("ml_margin", 0.0))
-    if cm is not None:
-        prob = float(cm["model"].predict_proba(pd.DataFrame([feature_row(info, st.neu_after, gap_next)])[FEATURES])[0, 1])
-        threshold = float(cm["threshold"])
+    if art is not None:
+        prob = float(art["model"].predict_proba(pd.DataFrame([feature_row(info, st.neu_after, gap_next)])[FEATURES])[0, 1])
+        threshold = float(art["threshold"])
     final, decider = decide(info, prob, threshold, margin)
     ml_pred = None if prob is None else int(prob >= threshold)
     pick = sm.to_raw(final)
@@ -62,7 +61,7 @@ def predict_live(cfg: CategoryConfig, sm: SymbolMap, rounds: dict[int, str], rou
     detail = {"pattern_name": info.pattern_id, "completed_cycles": info.completed_cycles, "pattern_score": info.pattern_score, "decider": decider,
               "rule_pred": sm.to_raw(info.rule_pred), "ml_pred": None if ml_pred is None else sm.to_raw(ml_pred),
               "ml_prob": None if prob is None else round(prob, 4), "threshold": None if threshold is None else round(threshold, 4),
-              "ml_margin": margin if cm is not None else None}
+              "ml_margin": margin if art is not None else None}
     text = (f"rule-ml: {info.pattern_id} (chu kỳ {info.completed_cycles}, điểm {info.pattern_score}) rule_pred={detail['rule_pred']} "
             f"ml_pred={detail['ml_pred']} ml_prob={detail['ml_prob']} ngưỡng={detail['threshold']} decider={decider} final_pick={pick}")
     return LivePick("OK", tail, pick, round(conf, 4), {"k": len(tail), "pattern": tail, "occurrences": float(info.pattern_score), "pct": {pick: round(conf, 4), other: round(1 - conf, 4)}},

@@ -2,13 +2,15 @@
 # Đặc trưng cho ML và luật điều phối Rule / ML (dùng chung train, backtest và live).
 from .road import PATTERN_IDS, PRIORITY_PATTERNS, RoadInfo
 
-FEATURES = ["prev_state", "run_len", "neu_after", "gap_next", "pattern_id", "has_pattern", "pattern_score", "completed_cycles", "rule_pred", "fallback_pred"]
+# Đầu ra của Rule (rule_pred, pattern_id, has_pattern, pattern_score, completed_cycles) + ngữ cảnh ván (curr_state, run_len, neu_after, fallback_pred).
+FEATURES = ["rule_pred", "pattern_id", "has_pattern", "pattern_score", "completed_cycles", "curr_state", "run_len", "neu_after", "fallback_pred"]
+PATTERN_TO_ID = {name: i for i, name in enumerate(PATTERN_IDS)}
 CATEGORICAL = ["pattern_id"]
 
 
 def feature_row(info: RoadInfo, neu_after: int, gap_next: int) -> dict:
-    return {"prev_state": info.prev_state, "run_len": info.run_len, "neu_after": neu_after, "gap_next": gap_next,
-            "pattern_id": PATTERN_IDS.index(info.pattern_id), "has_pattern": info.has_pattern, "pattern_score": info.pattern_score,
+    return {"curr_state": info.prev_state, "run_len": info.run_len, "neu_after": neu_after, "gap_next": gap_next,
+            "pattern_id": PATTERN_TO_ID[info.pattern_id], "has_pattern": info.has_pattern, "pattern_score": info.pattern_score,
             "completed_cycles": info.completed_cycles, "rule_pred": info.rule_pred, "fallback_pred": info.fallback_pred}
 
 

@@ -9,7 +9,7 @@ from ..patterns.category_config import CategoryRegistry
 from ..patterns.dataset import add_segments, load_sessions
 from ..patterns.pattern_backtest import infer_categories
 from .dataset import build_samples, stream_symbols
-from .model import fit_predict
+from .model import DEFAULT_ML_MARGIN, fit_predict
 from .road import PRIORITY_PATTERNS
 from .symbols import SymbolMap
 
@@ -56,7 +56,7 @@ def report(test: pd.DataFrame, res: pd.DataFrame) -> None:
 
 
 def main(registry: CategoryRegistry, source: str = "file", refresh: bool = False, since: str = "2026-01-01", assume_category: tuple[str, str] | None = None,
-         infer_category: bool = False, test_ratio: float = 0.2, ml_margin: float = 0.05, log_steps: int = 0) -> None:
+         infer_category: bool = False, test_ratio: float = 0.2, ml_margin: float = DEFAULT_ML_MARGIN, log_steps: int = 0) -> None:
     df = load_sessions(since=since, source=source, refresh=refresh, assume_category=("?", "?") if infer_category else assume_category)
     if infer_category:
         df = infer_categories(df, registry)
@@ -71,7 +71,7 @@ def main(registry: CategoryRegistry, source: str = "file", refresh: bool = False
         print(f"{len(samples)} mẫu nhưng không category nào đủ dữ liệu train để chạy ML.")
         return
     test = res[res["is_test"]]
-    print(f"{len(samples)} mẫu từ {len(symbols)} stream; test = {len(test)} mẫu (shoe mới nhất mỗi category, tỉ lệ {test_ratio:.0%}); ml_margin={ml_margin}\n")
+    print(f"{len(samples)} mẫu từ {len(symbols)} stream; test = {len(test)} mẫu (shoe mới nhất, tỉ lệ {test_ratio:.0%}); ml_margin={ml_margin}\n")
 
     if log_steps:
         print_steps(test, symbols, log_steps)

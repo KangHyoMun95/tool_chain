@@ -153,9 +153,9 @@ services:
       AI_SHAPE_Z: ${AI_SHAPE_Z:-3.0}
       AI_SHAPE_MIN_N: ${AI_SHAPE_MIN_N:-30}
       PREDICT_ENGINE: ${PREDICT_ENGINE:-pattern-v1}      # pattern-v1 | rule-ml-v1 (key Redis ai:engine ghi đè, không cần restart)
-      RULE_ML_MODEL_PATH: /app/models/rule_ml.joblib
+      RULE_ML_MODEL_PATH: /app/artifacts/rule_ml_v1.joblib
     volumes:
-      - ./apps/ai/models:/app/models:ro                  # model rule-ml (python main.py rule-ml-train --out apps/ai/models/rule_ml.joblib)
+      - ./apps/ai/artifacts:/app/artifacts:ro                  # model rule-ml (python train_rule_ml.py --out artifacts/rule_ml_v1.joblib)
     depends_on:
       redis:
         condition: service_healthy
