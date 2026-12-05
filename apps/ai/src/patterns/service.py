@@ -24,8 +24,8 @@ from .config import (
     MAX_WEIGHT_EXPONENT, MISSING_PREVIOUS_DELAY_S, MISSING_PREVIOUS_RETRIES, REBUILD_SETTLE_SECONDS,
 )
 from .contract import (
-    AI_COUNTER_GROUP, AI_REBUILD_CHANNEL, AI_PREDICTOR_GROUP, AI_RESULT_STREAM, MODEL_VERSION, PREDICT_REQUEST_STREAM,
-    PREDICT_RESULT_STREAM, STREAM_MAXLEN, AiResult, PredictRequest, PredictResult, prediction_id,
+    AI_COUNTER_GROUP, AI_ENGINE_KEY, AI_REBUILD_CHANNEL, AI_PREDICTOR_GROUP, AI_RESULT_STREAM, ENGINES, MODEL_VERSION, PREDICT_REQUEST_STREAM,
+    PREDICT_RESULT_STREAM, RULE_ML_MODEL_VERSION, STREAM_MAXLEN, AiResult, PredictRequest, PredictResult, prediction_id,
     recent_key, round_status_key,
 )
 from .counts import RedisCounts, rebuild
@@ -34,10 +34,14 @@ from .job_config import AiTuning, TuningReader
 from .shape_model import ShapeModel, ShapeSettings, apply_shape, build_models, shape_settings
 from .pattern import choose_pick, combine_weighted, format_detail, history_before, suffix_patterns, weight_scale
 from .redis_io import consume, ensure_group
+from ..rule_ml import artifact as rule_ml_artifact
+from ..rule_ml.live import predict_live
+from ..rule_ml.symbols import SymbolMap
 
 log = logging.getLogger("pattern")
 LATE_STATUSES = {"DONE", "GET_RESULT", "SUMMARY_RESULT"}   # quá hạn dự đoán
 NO_CONFIG_LOG_INTERVAL_S = 60
+ENGINE_CACHE_S = 5          # đọc lại key ai:engine tối đa mỗi 5 giây
 
 # Bù history khi HASH recent thiếu round (Redis restart / mất key): chỉ ĐỌC, đúng (stream_id, road_shoe), round < round hiện tại.
 _HISTORY_QUERY = text("""
@@ -69,6 +73,12 @@ class AiService:
         self._rebuild_pending = False
         self._need_rebuild = False   # lần dựng lại trước thất bại ⇒ thử lại ở lần đọc cấu hình kế tiếp
         self._tasks: set[asyncio.Task] = set()
+        # rule-ml-v1: artifact ML (None = chỉ chạy tầng Rule) và nguồn dự đoán đang chọn
+        self.rule_ml_path = rule_ml_artifact.artifact_path()
+        self.rule_ml_art: dict | None = None
+        self._rule_ml_mtime: float | None = None
+        self._engine_cache: tuple[float, str] = (-1e9, MODEL_VERSION)
+        self._engine_warned: set[str] = set()
 
     @contextlib.asynccontextmanager
     async def _counting(self):
@@ -117,6 +127,7 @@ class AiService:
                 await asyncio.wait_for(stop.wait(), CONFIG_REFRESH_SECONDS)
             if stop.is_set():
                 return
+            await asyncio.to_thread(self.reload_rule_ml)
             try:
                 new = await asyncio.to_thread(reader.read)
             except Exception as e:
@@ -129,6 +140,40 @@ class AiService:
             elif new.shoe_weight != self.tuning.shoe_weight:
                 log.info("AI_SHOE_WEIGHT đổi %s -> %s (áp dụng ngay)", self.tuning.shoe_weight, new.shoe_weight)
                 self.tuning = new
+
+    def reload_rule_ml(self, force: bool = False) -> None:
+        """Nạp artifact rule-ml (lúc khởi động và khi file đổi mtime, kiểm tra mỗi CONFIG_REFRESH_SECONDS). Lỗi / thiếu file: giữ bản đang dùng (hoặc None = chỉ Rule)."""
+        try:
+            mtime = self.rule_ml_path.stat().st_mtime
+        except OSError:
+            mtime = None
+        if not force and mtime == self._rule_ml_mtime:
+            return
+        self._rule_ml_mtime = mtime
+        art = rule_ml_artifact.load(self.rule_ml_path)
+        if art is not None or mtime is None:
+            self.rule_ml_art = art
+
+    async def _engine(self) -> str:
+        """Nguồn dự đoán: key Redis ai:engine (nếu có, hợp lệ) > env PREDICT_ENGINE > pattern-v1. Giá trị sai ⇒ log ERROR một lần, dùng pattern-v1."""
+        now = time.monotonic()
+        if now - self._engine_cache[0] < ENGINE_CACHE_S:
+            return self._engine_cache[1]
+        try:
+            raw = await self.r.get(AI_ENGINE_KEY)
+        except Exception as e:
+            log.warning("Không đọc được %s (giữ nguồn hiện tại): %s", AI_ENGINE_KEY, e)
+            return self._engine_cache[1]
+        value = (raw or os.environ.get("PREDICT_ENGINE") or MODEL_VERSION).strip()
+        if value not in ENGINES:
+            if value not in self._engine_warned:
+                self._engine_warned.add(value)
+                log.error("Nguồn dự đoán %r không hợp lệ (%s / env PREDICT_ENGINE), dùng %s. Hợp lệ: %s", value, AI_ENGINE_KEY, MODEL_VERSION, ", ".join(ENGINES))
+            value = MODEL_VERSION
+        if value != self._engine_cache[1]:
+            log.info("Nguồn dự đoán đổi: %s -> %s", self._engine_cache[1], value)
+        self._engine_cache = (now, value)
+        return value
 
     async def _recent(self, stream_id: str, shoe: int) -> dict[int, str]:
         raw = await self.r.hgetall(recent_key(stream_id, shoe))
@@ -176,6 +221,12 @@ class AiService:
 
     async def _history(self, msg: PredictRequest, cfg: CategoryConfig) -> tuple[str, bool, str]:
         """(history, missing_previous, nguồn). Giữ vòng chờ round - 1; HASH vẫn thiếu round nào trong 1..round-1 ⇒ bù từ DB."""
+        recent, source = await self._rounds(msg, cfg)
+        history, missing = history_before(recent, msg.round, cfg.ignore_in_pattern)
+        return history, missing, source
+
+    async def _rounds(self, msg: PredictRequest, cfg: CategoryConfig) -> tuple[dict[int, str], str]:
+        """({road_count: ký hiệu gốc} của shoe, nguồn): Redis (recent:*) trước, thiếu round nào trong 1..round-1 thì bù từ DB (không ghi ngược Redis)."""
         recent: dict[int, str] = {}
         for attempt in range(MISSING_PREVIOUS_RETRIES + 1):
             recent = await self._recent(msg.stream_id, msg.shoe)
@@ -194,8 +245,7 @@ class AiService:
             except Exception as e:   # DB lỗi: vẫn dự đoán bằng phần có trong Redis
                 log.warning("Không đọc được history từ DB cho %s shoe %d round %d: %s", msg.key_id, msg.shoe, msg.round, e)
                 source = "redis (db lỗi)"
-        history, missing = history_before(recent, msg.round, cfg.ignore_in_pattern)
-        return history, missing, source
+        return recent, source
 
     async def on_ai_result(self, msg: AiResult) -> None:
         async with self._counting():
@@ -220,6 +270,30 @@ class AiService:
             model.update(before, msg.result)         # cùng điều kiện idempotent với bảng đếm (ai:counted)
         log.debug("đếm %s shoe %d round %d result=%s: %s", msg.stream_id, msg.shoe, msg.round, msg.result, "mới" if counted else "đã đếm / không predictable")
 
+    async def _predict_rule_ml(self, msg: PredictRequest, cfg: CategoryConfig) -> bool:
+        """Dự đoán rule-ml-v1. False = không áp dụng được cho category này (không đúng 2 ký hiệu predictable): caller dùng pattern-v1."""
+        sm = SymbolMap.from_config(cfg)
+        if sm is None:
+            if cfg.key not in self._engine_warned:
+                self._engine_warned.add(cfg.key)
+                log.warning("rule-ml-v1 không áp dụng cho %s (%d ký hiệu predictable, cần đúng 2): dùng pattern-v1", cfg.key, len(cfg.predictable))
+            return False
+        rounds, source = await self._rounds(msg, cfg)
+        live = await asyncio.to_thread(predict_live, cfg, sm, rounds, msg.round, self.rule_ml_art)
+        missing = any(r not in rounds for r in range(1, msg.round))
+        log.info("Dự đoán %s shoe %d round %d history=%s%s engine=%s history_used=%s\n  %s\n  => %s", msg.key_id, msg.shoe, msg.round, source,
+                 " (THIẾU round trước)" if missing else "", RULE_ML_MODEL_VERSION, live.history_used or "-", live.log, live.pick or "không dự đoán")
+        if self.delay_s:
+            await asyncio.sleep(self.delay_s)
+        result = PredictResult(
+            schema_version=1, prediction_id=prediction_id(msg.game_session_id), game_session_id=msg.game_session_id, stream_id=msg.stream_id,
+            key_id=msg.key_id, shoe=msg.shoe, round=msg.round, pick=live.pick, confidence=live.confidence, chosen=live.chosen, detail=[],
+            history_used=live.history_used, missing_previous=missing, half_life_minutes=None, shoe_weight=None, reason=live.reason,
+            model_version=RULE_ML_MODEL_VERSION, created_at=datetime.now(timezone.utc).isoformat(), rule_ml=live.rule_ml,
+        )
+        await self.r.xadd(PREDICT_RESULT_STREAM, {"payload": result.model_dump_json()}, maxlen=STREAM_MAXLEN, approximate=True)
+        return True
+
     async def on_request(self, msg: PredictRequest) -> None:
         await self._predict(msg)
 
@@ -230,6 +304,9 @@ class AiService:
         status = await self.r.get(round_status_key(msg.game_session_id))
         if status in LATE_STATUSES:
             log.info("Bỏ qua yêu cầu %s shoe %d round %d: ván đã %s", msg.key_id, msg.shoe, msg.round, status)
+            return
+
+        if await self._engine() == RULE_ML_MODEL_VERSION and await self._predict_rule_ml(msg, cfg):
             return
 
         history, missing, source = await self._history(msg, cfg)
@@ -329,6 +406,8 @@ async def run(registry: CategoryRegistry | None = None) -> None:
         except Exception:
             log.exception("Dựng mô hình hình dạng THẤT BẠI: chạy pattern-v1 thuần cho tới lần dựng lại sau")
     svc = AiService(r, db, registry, tuning, url, shape_cfg, shapes)
+    svc.reload_rule_ml(force=True)
+    log.info("Nguồn dự đoán: env PREDICT_ENGINE=%s (key Redis %s ghi đè nếu có)", os.environ.get("PREDICT_ENGINE") or MODEL_VERSION, AI_ENGINE_KEY)
     log.info("AI service sẵn sàng (consumer=%s, model=%s, half_life=%s phút, shoe_weight=%s, shape_weight=%s z>=%s n>=%s)", consumer, MODEL_VERSION,
              tuning.half_life_minutes or "tắt", tuning.shoe_weight, shape_cfg.weight or "tắt", shape_cfg.z_gate, shape_cfg.min_n)
     await asyncio.gather(

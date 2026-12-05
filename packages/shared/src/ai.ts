@@ -27,6 +27,9 @@ export const AI_COUNTER_GROUP = "ai-counter";               // AI, trên `ai:res
 export const AI_PREDICTOR_GROUP = "ai-predictor";           // AI, trên `predict:requests`
 
 export const PREDICTION_MODEL_VERSION = "pattern-v1";
+export const RULE_ML_MODEL_VERSION = "rule-ml-v1";
+// Key Redis do người vận hành đặt để bật / tắt rule-ml-v1 không cần restart (AI chỉ đọc). Phải khớp AI_ENGINE_KEY ở contract.py.
+export const AI_ENGINE_KEY = "ai:engine";
 // Namespace UUIDv5 của prediction_id = uuid5(PREDICTION_NAMESPACE, game_session_id). TUYỆT ĐỐI không đổi.
 export const PREDICTION_NAMESPACE = "d2ce63e1-76f4-498d-b5c7-67718f2a7f29";
 
@@ -79,6 +82,21 @@ export type ChosenPattern = {
   pct: Record<string, number>;       // cùng khóa với counts của PatternRow
 };
 
+export type RuleMlDecider = "rule_priority" | "ml" | "rule_weak_ml" | "rule_no_model";
+
+/** Chỉ có khi model_version = "rule-ml-v1". Ký hiệu là ký hiệu GỐC của category. */
+export type RuleMlDetail = {
+  pattern_name: string;              // BET_4PLUS | C_1_1 | C_1_2 | ... | UNSTABLE | NONE
+  completed_cycles: number;
+  pattern_score: number;
+  decider: RuleMlDecider;
+  rule_pred: string;
+  ml_pred: string | null;
+  ml_prob: number | null;            // P(ký hiệu predictable[1]); null khi chưa có model
+  threshold: number | null;
+  ml_margin: number | null;
+};
+
 /** Cột predictions.detail (jsonb). */
 export type PredictionDetail = {
   chosen: ChosenPattern | null;
@@ -87,6 +105,7 @@ export type PredictionDetail = {
   missing_previous: boolean;
   half_life_minutes: number | null;  // bán rã trọng số đã dùng; null = tắt (đúng pattern-v1)
   shoe_weight: number | null;        // hệ số shoe hiện tại đã dùng; null khi tắt trọng số
+  rule_ml?: RuleMlDetail | null;     // chỉ rule-ml-v1; dòng cũ / pattern-v1 không có khóa này
 };
 
 /** AI → API: kết quả dự đoán. `detail` là PatternRow[]; API gói thành PredictionDetail khi lưu DB. */
@@ -109,6 +128,7 @@ export type PredictResult = {
   reason: PredictionReason;
   model_version: string;
   created_at: string;
+  rule_ml?: RuleMlDetail | null;     // tùy chọn (tương thích ngược): rule-ml-v1 có, pattern-v1 null / không có
 };
 
 /** Phần `data` của event SSE `type: "prediction"` (KHÔNG gồm detail đầy đủ). */

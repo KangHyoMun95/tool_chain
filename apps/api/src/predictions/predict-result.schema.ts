@@ -1,12 +1,13 @@
 // src/predictions/predict-result.schema.ts
 // Kiểm tra payload của predict:results theo contract (packages/shared/src/ai.ts). Sai => null (caller log ERROR + XACK).
-import type { CategoryConfig, ChosenPattern, PatternRow, PredictResult, PredictionReason } from "@toolhackchain/shared";
+import type { CategoryConfig, ChosenPattern, PatternRow, PredictResult, PredictionReason, RuleMlDetail } from "@toolhackchain/shared";
 import { AI_SCHEMA_VERSION } from "@toolhackchain/shared";
 import { toInt } from "../common/to-int.js";
 
 const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const REASONS: readonly string[] = ["OK", "NOT_ENOUGH_HISTORY", "NO_ELIGIBLE_SUFFIX"];
 const MAX_ROWS = 16;
+const DECIDERS: readonly string[] = ["rule_priority", "ml", "rule_weak_ml", "rule_no_model"];
 
 const isObj = (v: unknown): v is Record<string, unknown> => typeof v === "object" && v !== null && !Array.isArray(v);
 const isUuid = (v: unknown): v is string => typeof v === "string" && UUID_RE.test(v);
@@ -43,6 +44,19 @@ function chosen(v: unknown, cfg: CategoryConfig): ChosenPattern | null {
   return v as unknown as ChosenPattern;
 }
 
+/** rule_ml: tùy chọn (null / thiếu = pattern-v1). Có thì phải đúng dạng, ký hiệu thuộc predictable của category. */
+function ruleMl(v: unknown, cfg: CategoryConfig): RuleMlDetail | null | undefined {
+  if (v === undefined || v === null) return null;
+  if (!isObj(v)) return undefined;
+  const sym = (x: unknown): boolean => typeof x === "string" && cfg.predictable.includes(x);
+  const nonNegInt = (x: unknown): boolean => toInt(x) !== null && (x as number) >= 0;
+  if (!isStr(v.pattern_name, 40) || !nonNegInt(v.completed_cycles) || !nonNegInt(v.pattern_score)) return undefined;
+  if (typeof v.decider !== "string" || !DECIDERS.includes(v.decider) || !sym(v.rule_pred)) return undefined;
+  if ((v.ml_pred !== null && !sym(v.ml_pred)) || !isRatioOrNull(v.ml_prob) || !isRatioOrNull(v.threshold)) return undefined;
+  if (v.ml_margin !== null && !isNonNegNumber(v.ml_margin)) return undefined;
+  return v as unknown as RuleMlDetail;
+}
+
 /** `configOf(key_id)`: cấu hình category của stream (không có ⇒ message bị coi là sai contract). */
 export function parsePredictResult(raw: unknown, configOf: (keyId: string) => CategoryConfig | undefined): PredictResult | null {
   if (!isObj(raw) || raw.schema_version !== AI_SCHEMA_VERSION) return null;
@@ -60,6 +74,8 @@ export function parsePredictResult(raw: unknown, configOf: (keyId: string) => Ca
   if (shoeWeight !== null && (toInt(shoeWeight) === null || (shoeWeight as number) < 1)) return null;
   if ((halfLife === null) !== (shoeWeight === null)) return null;
   if (!Array.isArray(raw.detail) || raw.detail.length > MAX_ROWS || !raw.detail.every((r) => row(r, cfg) !== null)) return null;
+
+  if (ruleMl(raw.rule_ml, cfg) === undefined) return null;
 
   // pick, confidence, chosen và reason phải nhất quán: có dự đoán khi và chỉ khi reason = OK (DB cũng ép bằng CHECK).
   // pick phải thuộc predictable của category (DB chỉ kiểm tra định dạng ^[A-Z]$).
