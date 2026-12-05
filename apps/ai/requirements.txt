@@ -7,3 +7,5 @@ psycopg[binary]>=3.2       # driver Postgres (postgresql+psycopg://)
 python-dotenv>=1.0         # đọc DATABASE_URL từ .env
 redis>=5.0                 # service: Redis Stream, bảng đếm
 pydantic>=2.6              # contract predict:requests / ai:results / predict:results
+
+scikit-learn==1.9.1         # rule_ml (HistGradientBoostingClassifier)
