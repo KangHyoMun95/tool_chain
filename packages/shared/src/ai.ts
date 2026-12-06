@@ -95,6 +95,9 @@ export type RuleMlDetail = {
   ml_prob: number | null;            // P(ký hiệu predictable[1]); null khi chưa có model
   threshold: number | null;
   ml_margin: number | null;
+  ml_conf_pct?: number | null;           // 0..100: độ tin cậy của ML (xác suất nhánh ml_pred), dùng điều phối Rule / ML
+  pattern_hist_acc_pct?: number | null;  // 0..100: % đúng của Rule theo loại cầu trên quá khứ (lúc train), dùng hiển thị; null khi chưa đủ mẫu
+  pattern_hist_n?: number | null;        // số mẫu của loại cầu đó trong thống kê trên
 };
 
 /** Cột predictions.detail (jsonb). */

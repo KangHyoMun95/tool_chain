@@ -116,6 +116,9 @@ class RuleMlDetail(BaseModel):
     ml_prob: Optional[float]      # P(ký hiệu predictable[1]); None khi chưa có model
     threshold: Optional[float]
     ml_margin: Optional[float]
+    ml_conf_pct: Optional[float] = None            # 0..100: độ tin cậy của ML (xác suất nhánh ml_pred), dùng điều phối Rule / ML; None khi chưa có model
+    pattern_hist_acc_pct: Optional[float] = None   # 0..100: % đúng của Rule theo loại cầu trên quá khứ (lúc train), dùng hiển thị; None khi chưa đủ mẫu
+    pattern_hist_n: Optional[int] = None           # số mẫu của loại cầu đó trong thống kê trên
 
 
 class PredictResult(_Msg):
