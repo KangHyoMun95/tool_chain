@@ -41,6 +41,8 @@ def fit_predict(samples: pd.DataFrame, test_ratio: float, ml_margin: float) -> p
     out["ml_prob"] = model.predict_proba(out[FEATURES])[:, 1]
     out["threshold"] = threshold
     out["ml_pred"] = (out["ml_prob"] >= threshold).astype(int)
+    # Độ tin cậy của ML (0..100): xác suất của nhánh ml_pred. Cổng điều phối vẫn là |ml_prob - threshold| >= ml_margin (cùng artifact, không đổi).
+    out["ml_conf_pct"] = 100.0 * np.where(out["ml_pred"] == 1, out["ml_prob"], 1 - out["ml_prob"])
     out["ml_strong"] = (out["ml_prob"] - threshold).abs() >= ml_margin
     out["priority_rule"] = out["pattern_name"].isin(PRIORITY_PATTERNS)
     # Ưu tiên Rule cho BET_4PLUS / C_1_1; còn lại ML chỉ thắng khi tín hiệu đủ mạnh, yếu thì giữ rule_pred.

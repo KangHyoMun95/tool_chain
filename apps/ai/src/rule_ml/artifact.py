@@ -1,6 +1,7 @@
 # src/rule_ml/artifact.py
 # MỘT file artifact joblib (dict thuần, không phụ thuộc đường import của class):
-#   {"model_version", "model", "threshold", "ml_margin", "feature_cols", "pattern_to_id", "trained_at", "n_train"}
+#   {"model_version", "model", "threshold", "ml_margin", "feature_cols", "pattern_to_id", "trained_at", "n_train", "pattern_hist"}
+#   pattern_hist (tùy chọn, file cũ không có): {pattern_name: {"correct", "total"}} = độ đúng của Rule theo loại cầu trên dữ liệu quá khứ lúc train (history.py).
 # CHỈ nạp file do chính mình train (joblib / pickle chạy được mã): không nạp file lạ.
 import logging
 import os
@@ -21,12 +22,12 @@ def artifact_path() -> Path:
     return Path(os.environ.get("RULE_ML_MODEL_PATH") or DEFAULT_PATH)
 
 
-def save(path: Path, model, threshold: float, ml_margin: float, n_train: int) -> None:
+def save(path: Path, model, threshold: float, ml_margin: float, n_train: int, pattern_hist: dict | None = None) -> None:
     path.parent.mkdir(parents=True, exist_ok=True)
     tmp = path.with_suffix(path.suffix + ".tmp")
     joblib.dump({"model_version": MODEL_VERSION, "model": model, "threshold": float(threshold), "ml_margin": float(ml_margin),
                  "feature_cols": list(FEATURES), "pattern_to_id": dict(PATTERN_TO_ID), "trained_at": datetime.now(timezone.utc).isoformat(),
-                 "n_train": int(n_train)}, tmp)
+                 "n_train": int(n_train), "pattern_hist": pattern_hist or {}}, tmp)
     os.replace(tmp, path)       # ghi nguyên tử: service đang nạp không thấy file dở
 
 

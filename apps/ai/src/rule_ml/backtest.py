@@ -29,13 +29,17 @@ def _block(name: str, t: pd.DataFrame) -> dict:
             "% cùng SAI": _pct((~r & ~m).mean()), "% đúng Rule+ML": _pct(f.mean()), "sai số ±": f"{1.96 * np.sqrt(f.mean() * (1 - f.mean()) / n):.2%}"}
 
 
+def _hist(r) -> str:
+    return "—" if r["hist_acc_pct"] != r["hist_acc_pct"] else f"{r['hist_acc_pct']:.1f}% (n={int(r['hist_n'])})"
+
+
 def print_steps(test: pd.DataFrame, symbols: dict[str, tuple[str, SymbolMap]], limit: int) -> None:
     for _, r in test.sort_values(["seg_time", "seg", "road_count"]).head(limit).iterrows():
         sm = symbols[r["stream_id"]][1]
         mark = lambda p: f"{sm.to_raw(int(p))}{'✓' if int(p) == r['target'] else '✗'}"
         print(f"{r['category']} | stream {r['stream_id'][:8]} | shoe {r['shoe']} round {int(r['road_count'])} | thực tế {sm.to_raw(int(r['target']))} | "
-              f"rule {mark(r['rule_pred'])} ({r['pattern_name']}, chu kỳ {int(r['completed_cycles'])}) | ml {mark(r['ml_pred'])} p={r['ml_prob']:.2f}"
-              f"{' mạnh' if r['ml_strong'] else ''} | chốt {mark(r['final_pred'])}")
+              f"rule {mark(r['rule_pred'])} ({r['pattern_name']}, chu kỳ {int(r['completed_cycles'])}) | ml {mark(r['ml_pred'])} p={r['ml_prob']:.2f} ml_conf={r['ml_conf_pct']:.1f}%"
+              f"{' mạnh' if r['ml_strong'] else ''} | hist_cầu={_hist(r)} | chốt {mark(r['final_pred'])}")
 
 
 def report(test: pd.DataFrame, res: pd.DataFrame) -> None:
@@ -48,11 +52,14 @@ def report(test: pd.DataFrame, res: pd.DataFrame) -> None:
     print(f"\nĐối chứng (cùng tập test): giữ kết quả trước {_pct(base_prev)} | luôn chọn lớp nhiều hơn của train {_pct(base_major)}")
 
     by = test.groupby("pattern_name").apply(lambda t: pd.Series({"số ván": len(t), "% đúng Rule": t["rule_pred"].eq(t["target"]).mean(),
-                                                                  "% đúng ML": t["ml_pred"].eq(t["target"]).mean(), "% đúng Rule+ML": t["final_pred"].eq(t["target"]).mean()}),
+                                                                  "% đúng ML": t["ml_pred"].eq(t["target"]).mean(), "% đúng Rule+ML": t["final_pred"].eq(t["target"]).mean(),
+                                                                  "ml_conf_pct TB": t["ml_conf_pct"].mean(), "pattern_hist_acc_pct TB": t["hist_acc_pct"].mean(),
+                                                                  "hist: ván có số": t["hist_acc_pct"].notna().sum()}),
                                            include_groups=False)
     print("\nTheo loại cầu:")
     print(by.round(4).to_string())
-    print("\nLưu ý: sai số ± là khoảng 95% của % đúng Rule+ML; nếu khoảng này còn chứa 50% hoặc chứa % của đối chứng thì chưa có bằng chứng hơn ngẫu nhiên.")
+    print("\nml_conf_pct = độ tin cậy ML (xác suất nhánh ml_pred, dùng điều phối); pattern_hist_acc_pct = % đúng của Rule theo từng loại cầu trên các ván ĐÃ CÓ KẾT QUẢ trước thời điểm dự đoán (không nhìn trước; cầu < 30 mẫu thì không có số).")
+    print("Lưu ý: sai số ± là khoảng 95% của % đúng Rule+ML; nếu khoảng này còn chứa 50% hoặc chứa % của đối chứng thì chưa có bằng chứng hơn ngẫu nhiên.")
 
 
 def main(registry: CategoryRegistry, source: str = "file", refresh: bool = False, since: str = "2026-01-01", assume_category: tuple[str, str] | None = None,
