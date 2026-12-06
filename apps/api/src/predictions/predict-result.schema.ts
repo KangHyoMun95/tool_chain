@@ -56,8 +56,8 @@ function ruleMl(v: unknown, cfg: CategoryConfig): RuleMlDetail | null | undefine
   if (v.ml_margin !== null && !isNonNegNumber(v.ml_margin)) return undefined;
   // Tùy chọn (AI cũ không gửi): phần trăm 0..100 hoặc null.
   const pct = (x: unknown): boolean => x === undefined || x === null || (typeof x === "number" && x >= 0 && x <= 100);
-  if (!pct(v.ml_conf_pct) || !pct(v.pattern_hist_acc_pct)) return undefined;
-  if (v.pattern_hist_n !== undefined && v.pattern_hist_n !== null && !nonNegInt(v.pattern_hist_n)) return undefined;
+  if (!pct(v.ml_conf_pct) || !pct(v.pattern_v1_pct)) return undefined;
+  if (v.pattern_v1_pick !== undefined && v.pattern_v1_pick !== null && !sym(v.pattern_v1_pick)) return undefined;
   return v as unknown as RuleMlDetail;
 }
 

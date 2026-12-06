@@ -10,7 +10,6 @@ from ..patterns.pattern_backtest import infer_categories
 from . import artifact
 from .backtest import report
 from .dataset import build_samples, stream_symbols
-from .history import build_table
 from .model import DEFAULT_ML_MARGIN, MIN_TRAIN, fit_model, fit_predict
 
 log = logging.getLogger("rule_ml")
@@ -33,6 +32,6 @@ def main(registry: CategoryRegistry, out: Path, source: str = "db", refresh: boo
         print(f"Không đủ dữ liệu ({len(samples)} mẫu, cần >= {MIN_TRAIN} và đủ hai lớp): không ghi artifact.")
         return 1
     model, threshold = fit_model(samples)
-    artifact.save(out, model, threshold, ml_margin, len(samples), build_table(samples))
+    artifact.save(out, model, threshold, ml_margin, len(samples))
     print(f"\nĐã lưu {out}: {len(samples)} mẫu, threshold={threshold:.4f}, ml_margin={ml_margin}. Service tự nạp lại trong <= 60 giây (hoặc restart).")
     return 0

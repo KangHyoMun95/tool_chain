@@ -12,14 +12,12 @@ import pandas as pd
 
 from ..patterns.category_config import CategoryRegistry
 from .features import feature_row
-from .history import add_hist_acc
 from .road import analyze
 from .sequence import GAP_BREAK, ShoeState
 from .symbols import SymbolMap
 
 log = logging.getLogger("rule_ml")
 
-RESULT_LAG = pd.Timedelta(minutes=2)    # dữ liệu cũ thiếu happened_at: coi kết quả được biết sau 2 phút kể từ lúc tạo ván (thận trọng, tránh nhìn trước)
 
 
 def stream_symbols(df: pd.DataFrame, registry: CategoryRegistry) -> dict[str, tuple[str, SymbolMap]]:
@@ -49,8 +47,6 @@ def build_samples(df: pd.DataFrame, symbols: dict[str, tuple[str, SymbolMap]]) -
         rcs, raws = g["road_count"].tolist(), g["result"].tolist()
         shoe = g["road_shoe"].iloc[0] if "road_shoe" in g.columns else seg
         seg_time = g["created_at"].min()
-        created = g["created_at"].tolist()
-        ended = g["happened_at"].tolist() if "happened_at" in g.columns else [c + RESULT_LAG for c in created]   # lúc kết quả ván được biết
         st = ShoeState()
         for i, (rc, raw) in enumerate(zip(rcs, raws)):
             st.feed(rc, sm.to_state(raw))
@@ -62,5 +58,5 @@ def build_samples(df: pd.DataFrame, symbols: dict[str, tuple[str, SymbolMap]]) -
                 continue
             info = analyze(st.runs)
             rows.append({"category": category, "stream_id": str(sid), "shoe": shoe, "seg": seg, "seg_time": seg_time, "road_count": rcs[i + 1],
-                         "t_pred": created[i + 1], "t_res": ended[i + 1], **feature_row(info, st.neu_after, gap_next), "pattern_name": info.pattern_id, "target": target})
-    return add_hist_acc(pd.DataFrame(rows)) if rows else pd.DataFrame(rows)
+                         **feature_row(info, st.neu_after, gap_next), "pattern_name": info.pattern_id, "target": target})
+    return pd.DataFrame(rows)
