@@ -300,13 +300,12 @@ class AiService:
         live = await asyncio.to_thread(predict_live, cfg, sm, rounds, msg.round, self.rule_ml_art)
         v1 = await self._pattern_v1_pick(msg, cfg, rounds) if live.pick is not None else None
         if v1 is not None:
-            # % HIỂN THỊ = % của pattern-v1 cho ký hiệu rule-ml chọn (lấy nguyên, không tính lại); không đổi pick / quyết định Rule + ML.
-            pct = v1["chosen"]["pct"]
-            if live.pick in pct and pct[live.pick] is not None:
-                live.confidence = round(float(pct[live.pick]), 4)
-                live.chosen = {**(live.chosen or {}), "pct": {s: round(float(p), 4) for s, p in pct.items() if p is not None}}
-                live.rule_ml = {**(live.rule_ml or {}), "pattern_v1_pct": round(100.0 * live.confidence, 2), "pattern_v1_pick": v1["pick"]}
-                live.log += f" pattern_v1_pct={live.rule_ml['pattern_v1_pct']} (pattern_v1_pick={v1['pick']})"
+            # % HIỂN THỊ = % LỚN NHẤT của pattern-v1 (= confidence của pattern-v1, luôn >= 1/m), lấy nguyên, KHÔNG đảo (1 - p) dù pick rule-ml khác
+            # pick pattern-v1; không đổi pick / quyết định Rule + ML. pattern_v1_pick để đối chiếu.
+            live.confidence = round(float(v1["confidence"]), 4)
+            live.chosen = {**(live.chosen or {}), "pct": {s: round(float(p), 4) for s, p in v1["chosen"]["pct"].items() if p is not None}}
+            live.rule_ml = {**(live.rule_ml or {}), "pattern_v1_pct": round(100.0 * live.confidence, 2), "pattern_v1_pick": v1["pick"]}
+            live.log += f" pattern_v1_pct={live.rule_ml['pattern_v1_pct']} (pattern_v1_pick={v1['pick']})"
         missing = any(r not in rounds for r in range(1, msg.round))
         log.info("Dự đoán %s shoe %d round %d history=%s%s engine=%s history_used=%s\n  %s\n  => %s", msg.key_id, msg.shoe, msg.round, source,
                  " (THIẾU round trước)" if missing else "", RULE_ML_MODEL_VERSION, live.history_used or "-", live.log, live.pick or "không dự đoán")
