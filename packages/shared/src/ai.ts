@@ -96,7 +96,7 @@ export type RuleMlDetail = {
   threshold: number | null;
   ml_margin: number | null;
   ml_conf_pct?: number | null;           // 0..100: độ tin cậy của ML (xác suất nhánh ml_pred), dùng điều phối Rule / ML
-  pattern_v1_pct?: number | null;        // 0..100: % của pattern-v1 cho ký hiệu rule-ml chọn (cùng ván), dùng hiển thị; null khi pattern-v1 không có dự đoán
+  pattern_v1_pct?: number | null;        // 0..100: % LỚN NHẤT của pattern-v1 (cùng ván, không đảo), dùng hiển thị; null khi pattern-v1 không có dự đoán
   pattern_v1_pick?: string | null;       // ký hiệu pattern-v1 sẽ chọn (có thể khác pick của rule-ml)
 };
 
