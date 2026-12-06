@@ -117,8 +117,8 @@ class RuleMlDetail(BaseModel):
     threshold: Optional[float]
     ml_margin: Optional[float]
     ml_conf_pct: Optional[float] = None            # 0..100: độ tin cậy của ML (xác suất nhánh ml_pred), dùng điều phối Rule / ML; None khi chưa có model
-    pattern_hist_acc_pct: Optional[float] = None   # 0..100: % đúng của Rule theo loại cầu trên quá khứ (lúc train), dùng hiển thị; None khi chưa đủ mẫu
-    pattern_hist_n: Optional[int] = None           # số mẫu của loại cầu đó trong thống kê trên
+    pattern_v1_pct: Optional[float] = None         # 0..100: % của pattern-v1 cho ký hiệu rule-ml chọn (cùng ván), dùng HIỂN THỊ; None khi pattern-v1 không có dự đoán / lỗi
+    pattern_v1_pick: Optional[str] = None          # ký hiệu pattern-v1 sẽ chọn (có thể khác pick của rule-ml); None khi không có
 
 
 class PredictResult(_Msg):

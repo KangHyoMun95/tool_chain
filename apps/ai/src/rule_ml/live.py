@@ -8,7 +8,6 @@ import pandas as pd
 
 from ..patterns.category_config import CategoryConfig
 from .features import FEATURES, decide, feature_row
-from .history import lookup
 from .road import analyze
 from .sequence import GAP_BREAK, ShoeState
 from .symbols import SymbolMap
@@ -60,14 +59,13 @@ def predict_live(cfg: CategoryConfig, sm: SymbolMap, rounds: dict[int, str], rou
     conf = 0.5 if prob is None else min(prob if final == 1 else 1 - prob, MAX_CONFIDENCE)
     other = sm.raw0 if pick == sm.raw1 else sm.raw1
     ml_conf = None if prob is None else round(100.0 * (prob if ml_pred == 1 else 1 - prob), 2)           # độ tin cậy ML (điều phối)
-    hist_pct, hist_n = lookup((art or {}).get("pattern_hist"), info.pattern_id)                         # tỉ lệ đúng theo cầu trong quá khứ (hiển thị)
     detail = {"pattern_name": info.pattern_id, "completed_cycles": info.completed_cycles, "pattern_score": info.pattern_score, "decider": decider,
               "rule_pred": sm.to_raw(info.rule_pred), "ml_pred": None if ml_pred is None else sm.to_raw(ml_pred),
               "ml_prob": None if prob is None else round(prob, 4), "threshold": None if threshold is None else round(threshold, 4),
               "ml_margin": margin if art is not None else None,
-              "ml_conf_pct": ml_conf, "pattern_hist_acc_pct": hist_pct, "pattern_hist_n": hist_n}
+              "ml_conf_pct": ml_conf, "pattern_v1_pct": None, "pattern_v1_pick": None}
     text = (f"rule-ml: {info.pattern_id} (chu kỳ {info.completed_cycles}, điểm {info.pattern_score}) rule_pred={detail['rule_pred']} "
             f"ml_pred={detail['ml_pred']} ml_prob={detail['ml_prob']} ngưỡng={detail['threshold']} ml_conf_pct={ml_conf} "
-            f"pattern_hist_acc_pct={hist_pct} (n={hist_n}) decider={decider} final_pick={pick}")
+            f"decider={decider} final_pick={pick}")
     return LivePick("OK", tail, pick, round(conf, 4), {"k": len(tail), "pattern": tail, "occurrences": float(info.pattern_score), "pct": {pick: round(conf, 4), other: round(1 - conf, 4)}},
                     detail, text)

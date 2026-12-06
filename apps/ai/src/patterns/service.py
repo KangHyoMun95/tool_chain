@@ -270,6 +270,24 @@ class AiService:
             model.update(before, msg.result)         # cùng điều kiện idempotent với bảng đếm (ai:counted)
         log.debug("đếm %s shoe %d round %d result=%s: %s", msg.stream_id, msg.shoe, msg.round, msg.result, "mới" if counted else "đã đếm / không predictable")
 
+    async def _pattern_v1_pick(self, msg: PredictRequest, cfg: CategoryConfig, rounds: dict[int, str]) -> dict | None:
+        """Kết quả pattern-v1 (cùng bảng đếm / trọng số như đường pattern-v1, KHÔNG trộn mô hình hình dạng) cho ván này, chỉ để lấy % hiển thị của rule-ml-v1.
+        Không ghi gì, không ném lỗi: lỗi hoặc không có dự đoán ⇒ None (rule-ml giữ nguyên pick, % rơi về độ tin cậy ML)."""
+        try:
+            history, _ = history_before(rounds, msg.round, cfg.ignore_in_pattern)
+            patterns = suffix_patterns(history)
+            snap = await self.counts.snapshot(msg.stream_id, msg.shoe, patterns, cfg.predictable)
+            wlookup = None
+            if snap.half_life_minutes and snap.t0 is not None:
+                combined = combine_weighted(snap.table_w, snap.shoe_w, self.tuning.shoe_weight, weight_scale(time.time(), snap.t0, snap.half_life_minutes),
+                                            patterns, cfg.predictable)
+                wlookup = lambda _patterns: combined
+            res = choose_pick(history, lambda _patterns: snap.raw, cfg.predictable, wlookup=wlookup)
+            return res if res.get("pick") is not None and res.get("chosen") else None
+        except Exception as e:
+            log.warning("rule-ml: không lấy được %% pattern-v1 cho %s shoe %d round %d: %s", msg.key_id, msg.shoe, msg.round, e)
+            return None
+
     async def _predict_rule_ml(self, msg: PredictRequest, cfg: CategoryConfig) -> bool:
         """Dự đoán rule-ml-v1. False = không áp dụng được cho category này (không đúng 2 ký hiệu predictable): caller dùng pattern-v1."""
         sm = SymbolMap.from_config(cfg)
@@ -280,6 +298,15 @@ class AiService:
             return False
         rounds, source = await self._rounds(msg, cfg)
         live = await asyncio.to_thread(predict_live, cfg, sm, rounds, msg.round, self.rule_ml_art)
+        v1 = await self._pattern_v1_pick(msg, cfg, rounds) if live.pick is not None else None
+        if v1 is not None:
+            # % HIỂN THỊ = % của pattern-v1 cho ký hiệu rule-ml chọn (lấy nguyên, không tính lại); không đổi pick / quyết định Rule + ML.
+            pct = v1["chosen"]["pct"]
+            if live.pick in pct and pct[live.pick] is not None:
+                live.confidence = round(float(pct[live.pick]), 4)
+                live.chosen = {**(live.chosen or {}), "pct": {s: round(float(p), 4) for s, p in pct.items() if p is not None}}
+                live.rule_ml = {**(live.rule_ml or {}), "pattern_v1_pct": round(100.0 * live.confidence, 2), "pattern_v1_pick": v1["pick"]}
+                live.log += f" pattern_v1_pct={live.rule_ml['pattern_v1_pct']} (pattern_v1_pick={v1['pick']})"
         missing = any(r not in rounds for r in range(1, msg.round))
         log.info("Dự đoán %s shoe %d round %d history=%s%s engine=%s history_used=%s\n  %s\n  => %s", msg.key_id, msg.shoe, msg.round, source,
                  " (THIẾU round trước)" if missing else "", RULE_ML_MODEL_VERSION, live.history_used or "-", live.log, live.pick or "không dự đoán")
