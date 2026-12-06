@@ -161,6 +161,26 @@ services:
         condition: service_healthy
       flyway:
         condition: service_completed_successfully
+  # Train lại model rule-ml-v1 NGAY TRÊN SERVER (đọc DB qua mạng nội bộ, không cần copy file). KHÔNG chạy khi `docker compose up -d` (profile "train"):
+  # chỉ chạy khi gọi riêng, train MỘT lần rồi thoát:   docker compose run --rm ai-trainer
+  # Chỉ GHI file artifact (nguyên tử), KHÔNG ghi DB; service `ai` tự nạp lại trong <= 60s (không restart). Thiếu dữ liệu / lỗi ⇒ giữ artifact cũ (mã thoát 1).
+  # Muốn chạy định kỳ: cron của host gọi đúng lệnh trên.
+  ai-trainer:
+    profiles: ["train"]
+    image: tool-chain-ai                                       # build bằng `docker compose build ai` (hoặc up -d --build ai)
+    container_name: tool-chain-ai-trainer
+    restart: "no"
+    environment:
+      TZ: ${TZ:-Asia/Bangkok}
+      DATABASE_URL_READONLY: ${AI_DATABASE_URL_READONLY:-}
+      DATABASE_URL: postgresql://${POSTGRES_USER}:${POSTGRES_PASSWORD}@${DB_HOST:?set DB_HOST in .env}:${DB_PORT:-5432}/${POSTGRES_DB}?sslmode=${DB_SSLMODE:-prefer}
+      LOG_LEVEL: ${AI_LOG_LEVEL:-INFO}
+      RULE_ML_MODEL_PATH: /app/artifacts/rule_ml_v1.joblib
+    command: ["python", "main.py", "rule-ml-train", "--source", "db", "--since", "${RULE_ML_SINCE:-2026-01-01}", "--out", "/app/artifacts/rule_ml_v1.joblib"]
+    volumes:
+      - ./apps/ai/artifacts:/app/artifacts                     # ghi được (service ai mount :ro)
+    mem_limit: ${RULE_ML_TRAINER_MEM:-3g}                      # đo thực tế ~1.6 GB (840k mẫu), ~40 giây
+    cpus: ${RULE_ML_TRAINER_CPUS:-1.0}
   crawl-agent-v2:
     build: ./apps/crawler_v2
     image: crawler-v2
