@@ -9,7 +9,7 @@ import { GameSessionsService } from "../game-sessions/game-sessions.service.js";
 import { BillingService, type ChargeOutcome } from "../billing/billing.service.js";
 import { CategoryConfigService } from "../category-config/category-config.service.js";
 import {
-  LIST_STREAK_MIN, LIST_STREAK_MIN_ROUNDS, LIVE_WITHIN_MS, RECENT_RATE_LOOKBACK_DAYS, RECENT_RATE_MAX_SHOES, RECENT_RATE_MIN_ROUNDS, RECENT_RATE_SHOES, SLIDING_STREAK_FETCH, SLIDING_STREAK_SHOES,
+  LIST_STREAK_MIN, LIST_STREAK_MIN_ROUNDS, LIVE_WITHIN_MS, RECENT_RATE_FETCH, RECENT_RATE_MAX_SHOES, RECENT_RATE_MIN_ROUNDS, RECENT_RATE_SHOES, SLIDING_STREAK_FETCH, SLIDING_STREAK_SHOES,
   STATS_SHOES, STATS_STREAK_WINDOW,
 } from "./predictions.constants.js";
 
@@ -357,22 +357,28 @@ export class PredictionsService {
        JOIN predictions p ON p.game_session_id = gs.game_session_id AND p.predict_result IS NOT NULL
        ORDER BY s.stream_id, s.rk, p.created_at`, params);
 
-    // Tỷ lệ từng shoe gần đây của mỗi stream (cho win_rate): tối đa RECENT_RATE_MAX_SHOES shoe trong RECENT_RATE_LOOKBACK_DAYS ngày,
-    // mới → cũ theo dự đoán mới nhất; `today` = shoe có dự đoán trong ngày hôm nay (GMT+7, như dashboard).
+    // Tỷ lệ từng shoe gần đây của mỗi stream (cho win_rate): mới → cũ theo dự đoán mới nhất; `today` = shoe có dự đoán trong ngày hôm nay
+    // (GMT+7, như dashboard). Mỗi stream chỉ đọc RECENT_RATE_FETCH dự đoán MỚI NHẤT (idx_predictions_stream_created, rồi tra game_sessions theo
+    // khóa chính), KHÔNG lọc theo khoảng ngày: lọc `created_at > now() - 14 ngày` làm planner quét tuần tự cả game_sessions cho từng stream
+    // (hàng triệu dòng x số bàn ⇒ chậm / timeout). window_rows = số dự đoán thực sự đọc được; bằng RECENT_RATE_FETCH nghĩa là cửa sổ bị cắt,
+    // shoe cũ nhất trong cửa sổ có thể thiếu ván nên bị bỏ ở phía dưới.
     const tz = "Asia/Ho_Chi_Minh";
-    const shoeRatesQ: Promise<{ stream_id: string; wins: string; losses: string; draws: string; today: boolean }[]> = this.ds.query(
+    const shoeRatesQ: Promise<{ stream_id: string; wins: string; losses: string; draws: string; today: boolean; window_rows: string }[]> = this.ds.query(
       `WITH vis AS (${vis})
-       SELECT v.stream_id, x.wins, x.losses, x.draws, x.today FROM vis v
+       SELECT v.stream_id, x.wins, x.losses, x.draws, x.today, x.window_rows FROM vis v
        CROSS JOIN LATERAL (
-         SELECT count(*) FILTER (WHERE gs.result <> ALL(${drawParam}::text[]) AND p.predict_result = gs.result) AS wins,
-                count(*) FILTER (WHERE gs.result <> ALL(${drawParam}::text[]) AND p.predict_result <> gs.result) AS losses,
-                count(*) FILTER (WHERE gs.result = ANY(${drawParam}::text[])) AS draws,
-                bool_or((p.created_at AT TIME ZONE '${tz}')::date = (now() AT TIME ZONE '${tz}')::date) AS today,
-                max(p.created_at) AS last_at
-         FROM predictions p JOIN game_sessions gs ON gs.game_session_id = p.game_session_id
-         WHERE p.stream_id = v.stream_id AND p.predict_result IS NOT NULL AND gs.status = 'FINISHED' AND gs.result IS NOT NULL
-           AND p.created_at > now() - interval '${RECENT_RATE_LOOKBACK_DAYS} days'
-         GROUP BY gs.road_shoe ORDER BY max(p.created_at) DESC LIMIT ${RECENT_RATE_MAX_SHOES}) x
+         SELECT count(*) FILTER (WHERE w.result <> ALL(${drawParam}::text[]) AND w.pick = w.result) AS wins,
+                count(*) FILTER (WHERE w.result <> ALL(${drawParam}::text[]) AND w.pick <> w.result) AS losses,
+                count(*) FILTER (WHERE w.result = ANY(${drawParam}::text[])) AS draws,
+                bool_or((w.created_at AT TIME ZONE '${tz}')::date = (now() AT TIME ZONE '${tz}')::date) AS today,
+                max(w.created_at) AS last_at, max(w.n) AS window_rows
+         FROM (SELECT gs.road_shoe AS shoe, gs.result, p.predict_result AS pick, p.created_at, p.n
+               FROM (SELECT q.*, count(*) OVER () AS n FROM (
+                       SELECT p0.game_session_id, p0.predict_result, p0.created_at FROM predictions p0
+                       WHERE p0.stream_id = v.stream_id ORDER BY p0.created_at DESC LIMIT ${RECENT_RATE_FETCH}) q) p
+               JOIN game_sessions gs ON gs.game_session_id = p.game_session_id
+               WHERE p.predict_result IS NOT NULL AND gs.status = 'FINISHED' AND gs.result IS NOT NULL) w
+         GROUP BY w.shoe ORDER BY max(w.created_at) DESC LIMIT ${RECENT_RATE_MAX_SHOES}) x
        ORDER BY v.stream_id, x.last_at DESC`, [...params, draw]);   // mỗi stream: mới → cũ
 
     const [latest, cur, evaluated, shoeRates] = await Promise.all([latestQ, curQ, evaluatedQ, shoeRatesQ]);
@@ -381,6 +387,11 @@ export class PredictionsService {
       const list = ratesByStream.get(r.stream_id) ?? [];
       list.push({ wins: Number(r.wins), losses: Number(r.losses), draws: Number(r.draws), today: r.today });
       ratesByStream.set(r.stream_id, list);
+    }
+    // Cửa sổ bị cắt (đủ RECENT_RATE_FETCH dòng) ⇒ shoe cũ nhất có thể thiếu ván: bỏ nó (chỉ khi còn shoe khác).
+    for (const [id, list] of ratesByStream) {
+      const full = shoeRates.some((r) => r.stream_id === id && Number(r.window_rows) >= RECENT_RATE_FETCH);
+      if (full && list.length > 1) list.pop();
     }
 
     const byShoe = new Map<string, { pick: string; result: string }[]>();   // `${stream_id}|${rk}` → cũ → mới
