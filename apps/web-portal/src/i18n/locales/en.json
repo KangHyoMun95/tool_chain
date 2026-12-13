@@ -244,5 +244,37 @@
     "insufficientTitle": "Not enough points",
     "insufficientDescription": "Your balance is not enough to view predictions for this table. Please top up.",
     "kickedOut": "You ran out of points and can no longer receive predictions. Please top up."
+  },
+  "fishingPreview": {
+    "scanTitle": "SCAN & ANALYZE DATA",
+    "scanning": "SCANNING DATA...",
+    "scanDone": "SCAN COMPLETE",
+    "scanIdle": "NOT SCANNED",
+    "resultTitle": "ANALYSIS RESULT",
+    "volatility": "Game volatility:",
+    "cycle": "Estimated burst cycle:",
+    "ammo": "Suggested ammo level:",
+    "focus": "Fish concentration:",
+    "volatilityValues": {
+      "stable": "Stable",
+      "rising": "Rising",
+      "wild": "Highly volatile"
+    },
+    "focusValues": {
+      "low": "Low",
+      "medium": "Medium",
+      "high": "High"
+    },
+    "minutes": "{from} min",
+    "minutesRange": "{from} – {to} min",
+    "ammoValue": "x{from}",
+    "ammoRange": "x{from} – x{to}",
+    "targetTitle": "TARGET SUGGESTION",
+    "shootNow": "Shoot now",
+    "hitRate": "Hit rate:",
+    "emptyTitle": "No analysis data yet",
+    "emptyDesc": "Start scanning to get a target suggestion.",
+    "scenario": "Sample data:",
+    "loading": "Loading data"
   }
 }
