@@ -15,7 +15,8 @@
   "categories": {
     "empty": "Sảnh này chưa có loại trò chơi nào.",
     "tableCount": "{count} bàn",
-    "noHuSubtitle": "Lịch nổ hũ"
+    "noHuSubtitle": "Lịch nổ hũ",
+    "fishShootingSubtitle": "Lịch bắn cá"
   },
   "noHu": {
     "selectGame": "CHỌN GAME:",
@@ -245,36 +246,32 @@
     "insufficientDescription": "Số dư của bạn không đủ để xem dự đoán của bàn này. Vui lòng nạp thêm điểm.",
     "kickedOut": "Bạn đã hết điểm nên không thể tiếp tục nhận dự đoán. Vui lòng nạp thêm điểm."
   },
-  "fishingPreview": {
+  "fishShooting": {
+    "selectGame": "CHỌN GAME:",
+    "loadingGames": "Đang tải danh sách game...",
+    "currentSlot": "Khung giờ hiện tại",
+    "analyzeStart": "BẮT ĐẦU",
+    "analyzeLabel": "PHÂN TÍCH",
+    "ready": "SẴN SÀNG",
     "scanTitle": "QUÉT & PHÂN TÍCH DỮ LIỆU",
     "scanning": "ĐANG QUÉT DỮ LIỆU...",
     "scanDone": "QUÉT XONG",
-    "scanIdle": "CHƯA QUÉT",
     "resultTitle": "KẾT QUẢ PHÂN TÍCH",
     "volatility": "Biến động game:",
     "cycle": "Chu kỳ nổ ước tính:",
     "ammo": "Mức đạn gợi ý:",
     "focus": "Độ tập trung cá:",
-    "volatilityValues": {
-      "stable": "Ổn định",
-      "rising": "Đang tăng",
-      "wild": "Biến động mạnh"
-    },
-    "focusValues": {
-      "low": "Thấp",
-      "medium": "Trung bình",
-      "high": "Cao"
-    },
-    "minutes": "{from} phút",
-    "minutesRange": "{from} – {to} phút",
-    "ammoValue": "x{from}",
-    "ammoRange": "x{from} – x{to}",
     "targetTitle": "ĐỀ XUẤT MỤC TIÊU",
     "shootNow": "Bắn ngay",
+    "bossName": "Boss",
     "hitRate": "Tỷ lệ nổ:",
     "emptyTitle": "Chưa có dữ liệu phân tích",
-    "emptyDesc": "Bắt đầu quét để nhận đề xuất mục tiêu.",
-    "scenario": "Dữ liệu mẫu:",
-    "loading": "Đang tải dữ liệu"
+    "emptyDesc": "Chưa có lịch dự đoán cho game này.",
+    "noScheduleDesc": "Game này chưa có lịch dự đoán.",
+    "lockedTitle": "Chưa phân tích khung giờ này",
+    "lockedDesc": "Bấm bắt đầu phân tích để xem kết quả.",
+    "loading": "Đang tải dữ liệu",
+    "insufficient": "Không đủ điểm để phân tích. Vui lòng nạp thêm điểm.",
+    "analyzeError": "Không thực hiện được phân tích. Vui lòng thử lại."
   }
 }

@@ -1,8 +1,8 @@
 import { cn } from "@/src/lib/cn";
 
-const BASE = "/images/dev-preview";
+const BASE = "/images/fish-shooting";
 
-/** Ảnh minh họa cắt riêng (PNG trong suốt, lấy từ debug/image_assets). Chỉ để trang thử. */
+/** Ảnh minh họa cắt riêng (PNG trong suốt, lấy từ debug/image_assets).  */
 export function Decor({ name, className, alt = "" }: { name: string; className?: string; alt?: string }) {
   // eslint-disable-next-line @next/next/no-img-element
   return <img src={`${BASE}/${name}.png`} alt={alt} aria-hidden={alt === ""} draggable={false} className={cn("pointer-events-none select-none object-contain", className)} />;

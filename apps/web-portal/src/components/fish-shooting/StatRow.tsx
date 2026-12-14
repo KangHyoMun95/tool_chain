@@ -12,12 +12,3 @@ export function StatRow({ icon, label, children, tone = "gold" }: { icon: ReactN
     </div>
   );
 }
-
-/** 4 cột tín hiệu (vàng, cột cao dần); level 1..4 sáng, còn lại mờ. */
-export function SignalBars({ level }: { level: number }) {
-  return (
-    <span className="flex h-7 items-end gap-1" aria-hidden="true">
-      {[1, 2, 3, 4].map((i) => <span key={i} style={{ height: `${25 * i}%` }} className={cn("w-2 rounded-sm", i <= level ? "bg-gradient-to-t from-amber-500 to-yellow-200 shadow-[0_0_6px_rgba(250,204,21,0.6)]" : "bg-wire")} />)}
-    </span>
-  );
-}
