@@ -35,6 +35,9 @@ function useCountUp(to: number, startMs: number, durMs: number, enabled: boolean
   return v;
 }
 
+/** Ngưỡng `focus_boss_percent` (%) để hiện khối "Đề xuất mục tiêu". */
+export const TARGET_MIN_PERCENT = 70;
+
 export function TargetSuggestionCard({ phase, hitRate }: { phase: Phase; hitRate: number | null }) {
   const { t } = useI18n();
   const loading = phase === "loading";

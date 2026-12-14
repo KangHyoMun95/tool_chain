@@ -11,7 +11,7 @@ import { AnalysisPanel } from "./AnalysisPanel";
 import { GamePicker } from "./GamePicker";
 import type { Phase } from "./phase";
 import { ScanPanel } from "./ScanPanel";
-import { TargetSuggestionCard } from "./TargetSuggestionCard";
+import { TargetSuggestionCard, TARGET_MIN_PERCENT } from "./TargetSuggestionCard";
 
 /** Phần phân tích của MỘT khung giờ: key theo khung nên sang khung mới thì trạng thái "đã phân tích" tự reset. win = null ⇒ đang tải lịch. */
 function Board({ categoryId, win }: { categoryId: string; win: FishShootingWindow | null }) {
@@ -41,7 +41,10 @@ function Board({ categoryId, win }: { categoryId: string; win: FishShootingWindo
         <ScanPanel phase={phase} percent={details?.analysisPercent ?? null} onStart={start} error={error} />
         <AnalysisPanel phase={phase} details={details} />
       </div>
-      <TargetSuggestionCard phase={phase} hitRate={details?.focusBossPercent ?? null} />
+      {/* "Đề xuất mục tiêu" chỉ hiện khi đã có chi tiết và focus_boss_percent >= TARGET_MIN_PERCENT (chưa trả phí / đang tải / thấp hơn ngưỡng ⇒ ẩn cả khối). */}
+      {phase === "ready" && details?.focusBossPercent != null && details.focusBossPercent >= TARGET_MIN_PERCENT && (
+        <TargetSuggestionCard phase={phase} hitRate={details.focusBossPercent} />
+      )}
     </>
   );
 }
