@@ -1,5 +1,7 @@
-// Lịch dự đoán của lobby BẮN CÁ. TẠM THỜI: dữ liệu giả nằm TRONG các hàm dưới đây (CHƯA có API); Mile 4 chỉ thay thân hàm bằng apiGet / apiPost,
-// kiểu dữ liệu và chữ ký giữ nguyên. Quy tắc dự kiến giống NỔ HŨ: mọi trường chi tiết là dữ liệu TRẢ PHÍ (`details`), chưa trả phí thì
+import { apiGet, apiPost } from "./client";
+import { notifyBalanceChanged } from "./me";
+
+// Lịch dự đoán của lobby BẮN CÁ (API: GET /fish-shooting/categories/:id/current, POST /fish-shooting/categories/:id/unlock). Quy tắc nằm ở server: mọi trường chi tiết là dữ liệu TRẢ PHÍ (`details`), chưa trả phí thì
 // `details = null` và chỉ có khung giờ; đã trả cho khung đó thì xem lại miễn phí.
 
 /** Chi tiết của một khung giờ (dữ liệu trả phí). Cột rỗng = null: giao diện để trống. Các trường text hiển thị NGUYÊN VĂN. */
@@ -23,35 +25,37 @@ export type FishShootingWindow = {
   details: FishShootingDetails | null;
 };
 
-const MOCK_LATENCY_MS = 1200;
-const sleep = (ms: number) => new Promise<void>((r) => setTimeout(r, ms));
+/** Chờ thêm một chút sau mốc để server chắc chắn đã sang khung mới khi countdown về 0. */
+const NEXT_PADDING_MS = 700;
 
-// --- Dữ liệu giả (xóa khi nối API) ---
-const MOCK_SLOT_MINUTES = 15;
-const unlocked = new Set<string>();
-const MOCK_DETAILS: FishShootingDetails = {
-  analysisPercent: 86, fluctuations: "Ổn định", circleText: "12 - 18 phút", bulletText: "x100 - x500", focusText: "Cao", focusBossPercent: 78,
+type ApiDetails = {
+  analysis_percent: number | null; fluctuations: string | null; circle_est_text: string | null;
+  bullet_level_text: string | null; focus_level_text: string | null; focus_boss_percent: number | null;
 };
-function mockSlot(): { id: string; time: string; nextAt: number } {
-  const now = new Date();
-  const start = Math.floor((now.getHours() * 60 + now.getMinutes()) / MOCK_SLOT_MINUTES) * MOCK_SLOT_MINUTES;
-  const hh = String(Math.floor(start / 60)).padStart(2, "0"), mm = String(start % 60).padStart(2, "0");
-  const next = new Date(now); next.setHours(0, start + MOCK_SLOT_MINUTES, 0, 0);
-  return { id: `${hh}:${mm}`, time: `${hh}:${mm}`, nextAt: next.getTime() };
-}
+type ApiWindow = {
+  schedule_empty: boolean; fish_shooting_id: string | null; time_predict: string | null;
+  next_at: number | null; server_time: number; details: ApiDetails | null;
+};
+
+const toDetails = (d: ApiDetails): FishShootingDetails => ({
+  analysisPercent: d.analysis_percent, fluctuations: d.fluctuations, circleText: d.circle_est_text,
+  bulletText: d.bullet_level_text, focusText: d.focus_level_text, focusBossPercent: d.focus_boss_percent,
+});
 
 export async function fetchFishShootingWindow(categoryId: string): Promise<FishShootingWindow> {
-  await sleep(MOCK_LATENCY_MS);
-  const slot = mockSlot();
+  const w = await apiGet<ApiWindow>(`/fish-shooting/categories/${categoryId}/current`);
+  // Đổi mốc của server sang đồng hồ trình duyệt để countdown không lệch khi máy khách sai giờ.
+  const skew = Date.now() - w.server_time;
   return {
-    scheduleEmpty: false, fishShootingId: slot.id, timePredict: slot.time, nextAt: slot.nextAt,
-    details: unlocked.has(`${categoryId}|${slot.id}`) ? MOCK_DETAILS : null,
+    scheduleEmpty: w.schedule_empty, fishShootingId: w.fish_shooting_id, timePredict: w.time_predict,
+    nextAt: w.next_at === null ? null : w.next_at + skew + NEXT_PADDING_MS,
+    details: w.details ? toDetails(w.details) : null,
   };
 }
 
-/** "Bắt đầu phân tích": (Mile 4) server trừ phí, không hoàn; đã trả cho khung này thì không trừ. Trả chi tiết. */
+/** "Bắt đầu phân tích": server trừ phí (không hoàn; đã trả cho khung này thì không trừ) rồi trả chi tiết. */
 export async function unlockFishShooting(categoryId: string, fishShootingId: string): Promise<FishShootingDetails> {
-  await sleep(MOCK_LATENCY_MS);
-  unlocked.add(`${categoryId}|${fishShootingId}`);
-  return MOCK_DETAILS;
+  const details = toDetails(await apiPost<ApiDetails>(`/fish-shooting/categories/${categoryId}/unlock`, { fish_shooting_id: fishShootingId }));
+  notifyBalanceChanged();
+  return details;
 }

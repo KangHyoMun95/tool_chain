@@ -1,10 +1,10 @@
 'use client';
 
-// Lịch dự đoán lobby BẮN CÁ (HOST). TẠM THỜI: dữ liệu giả nằm TRONG các hàm dưới đây (CHƯA có API); Mile 4 chỉ thay thân hàm bằng
-// GET /categories?lobby_id=FISH_SHOOTING_LOBBY_ID, GET /fish-shooting, POST /fish-shooting/import; kiểu dữ liệu và chữ ký giữ nguyên.
+// Lịch dự đoán lobby BẮN CÁ (HOST): GET /categories?lobby_id=FISH_SHOOTING_LOBBY_ID, GET /fish-shooting, POST /fish-shooting/import.
 // Mỗi dòng thuộc đúng một category (không có lịch dùng chung). Khóa theo category_id, tên chỉ để hiển thị / nhập trong file.
 import { useQuery } from '@tanstack/react-query';
-import { FISH_SHOOTING_GAMES, fishShootingGameName, type FishShootingRow, type TableImportIssue } from '@toolhackchain/shared';
+import { FISH_SHOOTING_LOBBY_ID, fishShootingGameName, type FishShootingRow, type TableImportIssue } from '@toolhackchain/shared';
+import { ApiError, apiFetch } from './client';
 
 /** `code` = MÃ game (category_name trong DB); `name` = tên hiển thị tiếng Việt (web-admin chỉ có tiếng Việt). */
 export interface FishShootingCategory { id: string; code: string; name: string }
@@ -22,36 +22,23 @@ export interface FishShootingItem extends Omit<FishShootingRow, 'game'> {
 /** Tên hiển thị của game theo MÃ (tiếng Việt); MÃ lạ ⇒ chính MÃ. */
 export const gameLabel = (code: string): string => fishShootingGameName(code, 'vi');
 
-const sleep = (ms: number) => new Promise<void>((r) => setTimeout(r, ms));
-
-// --- Dữ liệu giả (xóa khi nối API) ---
-const MOCK_CATEGORIES: FishShootingCategory[] = Object.keys(FISH_SHOOTING_GAMES).map((code, i) => ({ id: `mock-category-${i + 1}`, code, name: gameLabel(code) }));
-const MOCK_TIMES = ['09:00', '09:15', '09:30', '10:00', '10:45', '13:59'];
-function mockItems(): FishShootingItem[] {
-  return MOCK_CATEGORIES.flatMap((c, ci) => MOCK_TIMES.map((time, i): FishShootingItem => ({
-    fish_shooting_id: `mock-${ci}-${i}`, category_id: c.id, category_name: c.code, time_predict: time,
-    analysis_percent: i === 4 ? null : 60 + i * 7,
-    fluctuations: i === 4 ? null : ['Ổn định', 'Đang tăng', 'Biến động mạnh'][i % 3],
-    circle_est_text: i === 4 ? null : `${10 + i} - ${18 + i} phút`,
-    bullet_level_text: i === 4 ? null : 'x100 - x500',
-    focus_level_text: i === 4 ? null : ['Cao', 'Trung bình', 'Thấp'][i % 3],
-    focus_boss_percent: i === 4 ? null : 78 - i * 9,
-  })));
-}
-
 /** Category của lobby BẮN CÁ (dropdown lọc, bộ đổi tên → MÃ của cột "Tên game" trong file import). */
 export function useFishShootingCategories() {
   return useQuery({
     queryKey: ['fish-shooting-categories'],
     staleTime: 5 * 60_000,
-    queryFn: async (): Promise<FishShootingCategory[]> => { await sleep(300); return MOCK_CATEGORIES; },
+    queryFn: async (): Promise<FishShootingCategory[]> => {
+      const res = await apiFetch<{ items: { category_id: string; category_name: string }[] }>(
+        `/categories?lobby_id=${FISH_SHOOTING_LOBBY_ID}&limit=100`);
+      return res.items.map((c) => ({ id: c.category_id, code: c.category_name, name: gameLabel(c.category_name) }));
+    },
   });
 }
 
 /** Lịch đang hiệu lực (replaced_at IS NULL) của một category, hoặc của mọi category khi `category` = null. */
 export async function fetchFishShootingSchedule(category: CategoryFilter): Promise<FishShootingItem[]> {
-  await sleep(500);
-  return mockItems().filter((r) => category === null || r.category_id === category);
+  const q = category ? `?category_id=${category}` : '';
+  return (await apiFetch<{ items: FishShootingItem[] }>(`/fish-shooting${q}`)).items;
 }
 
 export interface ImportResult { categories: number; rows: number; replaced: number }
@@ -66,11 +53,20 @@ export class FishShootingImportError extends Error {
 /**
  * Gửi chính file đã chọn; server tự đọc và kiểm tra lại (không tin kết quả xem trước ở trình duyệt). Với MỖI game có trong file, lịch đang
  * hiệu lực của game đó được thay (replaced_at = now() rồi thêm dòng mới); game không có trong file giữ nguyên.
- * STUB: không gửi gì, chỉ giả lập thành công.
  */
-export async function importFishShootingFile(_file: File, _headerRow = 1): Promise<ImportResult> {
-  await sleep(800);
-  return { categories: MOCK_CATEGORIES.length, rows: MOCK_TIMES.length * MOCK_CATEGORIES.length, replaced: MOCK_TIMES.length * MOCK_CATEGORIES.length };
+export async function importFishShootingFile(file: File, headerRow = 1): Promise<ImportResult> {
+  const form = new FormData();
+  form.append('file', file);
+  form.append('header_row', String(headerRow));
+  try {
+    return await apiFetch<ImportResult>('/fish-shooting/import', { method: 'POST', body: form });
+  } catch (e) {
+    if (e instanceof ApiError && e.code === 'IMPORT_INVALID') {
+      const b = e.body as { issues?: TableImportIssue[]; total_issues?: number };
+      throw new FishShootingImportError(b.issues ?? [], b.total_issues ?? b.issues?.length ?? 0);
+    }
+    throw e;
+  }
 }
 
 // ---- Định dạng hiển thị (dùng chung hai trang): ô trống hiển thị "—" ----
