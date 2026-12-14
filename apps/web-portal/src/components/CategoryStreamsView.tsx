@@ -2,7 +2,7 @@
 
 import { useEffect, useMemo, useState } from "react";
 import { useRouter } from "next/navigation";
-import { NO_HU_LOBBY_ID } from "@toolhackchain/shared";
+import { FISH_SHOOTING_LOBBY_ID, NO_HU_LOBBY_ID } from "@toolhackchain/shared";
 import { useApi } from "@/src/hooks/use-api";
 import { useI18n } from "@/src/i18n/provider";
 import { getCategory, listStreams } from "@/src/lib/api/catalog";
@@ -25,6 +25,11 @@ export function CategoryStreamsView({ categoryId }: { categoryId: string }) {
   useEffect(() => {
     if (noHu) router.replace(`/no-hu/${categoryId}`);
   }, [noHu, categoryId, router]);
+  // Tương tự cho lobby BẮN CÁ (không có bàn).
+  const fishShooting = category.status === "success" && category.data.lobbyId === FISH_SHOOTING_LOBBY_ID;
+  useEffect(() => {
+    if (fishShooting) router.replace(`/ban-ca/${categoryId}`);
+  }, [fishShooting, categoryId, router]);
   const streams = useApi(() => listStreams(categoryId), [categoryId]);
   const stats = useApi(() => fetchCategoryStreamStats(categoryId), [categoryId]);
   const me = useApi(getMe, []);
@@ -58,7 +63,7 @@ export function CategoryStreamsView({ categoryId }: { categoryId: string }) {
   }, [streams, stats]);
 
   let body;
-  if (category.status === "loading" || noHu) body = <><PageBannerSkeleton /><StreamGridSkeleton /></>;
+  if (category.status === "loading" || noHu || fishShooting) body = <><PageBannerSkeleton /><StreamGridSkeleton /></>;
   else if (category.status === "error") {
     body = category.error.status === 404 || category.error.status === 400
       ? <NotFoundView />

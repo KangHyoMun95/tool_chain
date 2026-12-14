@@ -1,7 +1,7 @@
 "use client";
 
 import { useState } from "react";
-import { NO_HU_LOBBY_ID, noHuGameName } from "@toolhackchain/shared";
+import { FISH_SHOOTING_LOBBY_ID, NO_HU_LOBBY_ID, fishShootingGameName, noHuGameName } from "@toolhackchain/shared";
 import { useApi } from "@/src/hooks/use-api";
 import { useI18n } from "@/src/i18n/provider";
 import { listCategories, listLobbies } from "@/src/lib/api/catalog";
@@ -41,10 +41,10 @@ export function LobbyView({ lobbyId }: { lobbyId: string }) {
                     key={category.id}
                     kind="categories"
                     name={category.name}
-                    displayName={lobbyId === NO_HU_LOBBY_ID ? noHuGameName(category.name, locale) : undefined}
-                    // Lobby NỔ HŨ không có bàn: vào thẳng trang chi tiết riêng, không hiện số bàn.
-                    subtitle={lobbyId === NO_HU_LOBBY_ID ? t("categories.noHuSubtitle") : t("categories.tableCount", { count: category.streamCount })}
-                    href={lobbyId === NO_HU_LOBBY_ID ? `/no-hu/${category.id}` : `/categories/${category.id}`}
+                    displayName={lobbyId === NO_HU_LOBBY_ID ? noHuGameName(category.name, locale) : lobbyId === FISH_SHOOTING_LOBBY_ID ? fishShootingGameName(category.name, locale) : undefined}
+                    // Lobby NỔ HŨ / BẮN CÁ không có bàn: vào thẳng trang chi tiết riêng, không hiện số bàn.
+                    subtitle={lobbyId === NO_HU_LOBBY_ID ? t("categories.noHuSubtitle") : lobbyId === FISH_SHOOTING_LOBBY_ID ? t("categories.fishShootingSubtitle") : t("categories.tableCount", { count: category.streamCount })}
+                    href={lobbyId === NO_HU_LOBBY_ID ? `/no-hu/${category.id}` : lobbyId === FISH_SHOOTING_LOBBY_ID ? `/ban-ca/${category.id}` : `/categories/${category.id}`}
                     index={i}
                     total={categories.data.length}
                     clicked={clicked === category.id}

@@ -25,10 +25,10 @@ export function StartButton({ onClick }: { onClick: () => void }) {
           <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={2.2} strokeLinecap="round" strokeLinejoin="round" className="h-7 w-7 animate-pulse text-amber-200 drop-shadow-[0_0_10px_rgba(254,240,138,0.95)] sm:h-8 sm:w-8" aria-hidden="true"><path d="M13 10V3L4 14h7v7l9-11h-7z" /></svg>
         </span>
         <span className="relative z-10 flex flex-col items-center text-center leading-tight">
-          <span className="font-display text-xs font-black uppercase tracking-widest text-white drop-shadow-[0_0_10px_rgba(255,255,255,0.85)] sm:text-sm">{t("noHu.analyzeStart")}</span>
-          <span className="font-display text-xs font-black uppercase tracking-wider text-gold-light sm:text-sm">{t("noHu.analyzeLabel")}</span>
+          <span className="font-display text-xs font-black uppercase tracking-widest text-white drop-shadow-[0_0_10px_rgba(255,255,255,0.85)] sm:text-sm">{t("fishShooting.analyzeStart")}</span>
+          <span className="font-display text-xs font-black uppercase tracking-wider text-gold-light sm:text-sm">{t("fishShooting.analyzeLabel")}</span>
           <span className="mt-1 flex items-center gap-1 rounded-full border border-gold/50 bg-amber-950/70 px-2 py-0.5 font-mono text-[9px] uppercase tracking-widest text-gold-light">
-            <span className="h-1.5 w-1.5 animate-ping rounded-full bg-gold-light" />{t("noHu.ready")}
+            <span className="h-1.5 w-1.5 animate-ping rounded-full bg-gold-light" />{t("fishShooting.ready")}
           </span>
         </span>
       </button>

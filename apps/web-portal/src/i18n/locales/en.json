@@ -15,7 +15,8 @@
   "categories": {
     "empty": "This lobby has no games yet.",
     "tableCount": "{count} tables",
-    "noHuSubtitle": "Jackpot schedule"
+    "noHuSubtitle": "Jackpot schedule",
+    "fishShootingSubtitle": "Fishing schedule"
   },
   "noHu": {
     "selectGame": "SELECT GAME:",
@@ -245,36 +246,32 @@
     "insufficientDescription": "Your balance is not enough to view predictions for this table. Please top up.",
     "kickedOut": "You ran out of points and can no longer receive predictions. Please top up."
   },
-  "fishingPreview": {
+  "fishShooting": {
+    "selectGame": "SELECT GAME:",
+    "loadingGames": "Loading games...",
+    "currentSlot": "Current time slot",
+    "analyzeStart": "START",
+    "analyzeLabel": "ANALYSIS",
+    "ready": "READY",
     "scanTitle": "SCAN & ANALYZE DATA",
     "scanning": "SCANNING DATA...",
     "scanDone": "SCAN COMPLETE",
-    "scanIdle": "NOT SCANNED",
     "resultTitle": "ANALYSIS RESULT",
     "volatility": "Game volatility:",
     "cycle": "Estimated burst cycle:",
     "ammo": "Suggested ammo level:",
     "focus": "Fish concentration:",
-    "volatilityValues": {
-      "stable": "Stable",
-      "rising": "Rising",
-      "wild": "Highly volatile"
-    },
-    "focusValues": {
-      "low": "Low",
-      "medium": "Medium",
-      "high": "High"
-    },
-    "minutes": "{from} min",
-    "minutesRange": "{from} – {to} min",
-    "ammoValue": "x{from}",
-    "ammoRange": "x{from} – x{to}",
     "targetTitle": "TARGET SUGGESTION",
     "shootNow": "Shoot now",
+    "bossName": "Boss",
     "hitRate": "Hit rate:",
     "emptyTitle": "No analysis data yet",
-    "emptyDesc": "Start scanning to get a target suggestion.",
-    "scenario": "Sample data:",
-    "loading": "Loading data"
+    "emptyDesc": "There is no prediction schedule for this game yet.",
+    "noScheduleDesc": "This game has no prediction schedule yet.",
+    "lockedTitle": "This time slot has not been analyzed",
+    "lockedDesc": "Press start to see the analysis.",
+    "loading": "Loading data",
+    "insufficient": "Not enough points to run the analysis. Please top up.",
+    "analyzeError": "The analysis could not be completed. Please try again."
   }
 }
