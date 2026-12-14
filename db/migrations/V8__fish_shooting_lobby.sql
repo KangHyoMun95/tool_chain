@@ -24,10 +24,28 @@ END $$;
 --   lobby_id      = lobby BẮN CÁ ở trên.
 -- Đồng thời điền FISH_SHOOTING_GAMES (tên vi / en, ảnh lower_snake_case theo MÃ) cho đủ các MÃ này.
 --
--- INSERT INTO categories (category_name, lobby_id, status, sort_order) VALUES
---     ('EXAMPLE_GAME', '66e274ee-d436-450e-94b7-74896c67dd9d', 'ACTIVE', 1)   -- dòng mẫu GIẢ, xóa / thay bằng game thật
---     -- , ('GAME_CODE_2', '66e274ee-d436-450e-94b7-74896c67dd9d', 'ACTIVE', 2)
--- ON CONFLICT DO NOTHING;
+INSERT INTO categories (category_name, lobby_id, status, sort_order) VALUES
+    ('GIAI_DAC_BIET_RAP_XIEC', '66e274ee-d436-450e-94b7-74896c67dd9d', 'ACTIVE', 1),
+    ('JACKPOT_DANH_CA', '66e274ee-d436-450e-94b7-74896c67dd9d', 'ACTIVE', 2),
+    ('CAU_CA_MAY_MAN', '66e274ee-d436-450e-94b7-74896c67dd9d', 'ACTIVE', 3),
+    ('THO_SAN_NGOI_SAO', '66e274ee-d436-450e-94b7-74896c67dd9d', 'ACTIVE', 4),
+    ('CAU_CA_HU_VANG_TOC_DO', '66e274ee-d436-450e-94b7-74896c67dd9d', 'ACTIVE', 5),
+    ('CAY_PHAT_TAI', '66e274ee-d436-450e-94b7-74896c67dd9d', 'ACTIVE', 6),
+    ('JACKPOT_VUA_TAI_LOC', '66e274ee-d436-450e-94b7-74896c67dd9d', 'ACTIVE', 7),
+    ('OCEAN_PALACE_LOOT', '66e274ee-d436-450e-94b7-74896c67dd9d', 'ACTIVE', 8),
+    ('DOAN_BAO_TRUYEN_KY', '66e274ee-d436-450e-94b7-74896c67dd9d', 'ACTIVE', 9),
+    ('JACKPOT_VUA_DAI_DUONG', '66e274ee-d436-450e-94b7-74896c67dd9d', 'ACTIVE', 10),
+    ('BAN_CA_VUONG_GIA', '66e274ee-d436-450e-94b7-74896c67dd9d', 'ACTIVE', 11),
+    ('TAM_TIEN_BAN_CA', '66e274ee-d436-450e-94b7-74896c67dd9d', 'ACTIVE', 12),
+    ('BAN_CA_THAN_TAI', '66e274ee-d436-450e-94b7-74896c67dd9d', 'ACTIVE', 13),
+    ('MONKEY_KING_FISHING', '66e274ee-d436-450e-94b7-74896c67dd9d', 'ACTIVE', 14),
+    ('DANH_CA_VUI_VE', '66e274ee-d436-450e-94b7-74896c67dd9d', 'ACTIVE', 15),
+    ('NHA_TU_BAN_KHUNG_LONG', '66e274ee-d436-450e-94b7-74896c67dd9d', 'ACTIVE', 16),
+    ('NHA_TU_BAN_KHUNG_LONG_2', '66e274ee-d436-450e-94b7-74896c67dd9d', 'ACTIVE', 17),
+    ('THAN_TAI_BAN_CA', '66e274ee-d436-450e-94b7-74896c67dd9d', 'ACTIVE', 18),
+    ('BAN_CA_LONG_CHAU', '66e274ee-d436-450e-94b7-74896c67dd9d', 'ACTIVE', 19),
+    ('BAN_CA_NGU_LONG', '66e274ee-d436-450e-94b7-74896c67dd9d', 'ACTIVE', 20)
+ON CONFLICT DO NOTHING;
 -- ============================================================================================================
 
 -- Lịch dự đoán: mỗi dòng thuộc đúng một category. time_predict = giờ trong ngày, lặp lại hằng ngày.
