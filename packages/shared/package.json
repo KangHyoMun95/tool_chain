@@ -12,6 +12,14 @@
     "./lucky-time-file": {
       "types": "./dist/lucky-time-file.d.ts",
       "default": "./dist/lucky-time-file.js"
+    },
+    "./fish-shooting-file": {
+      "types": "./dist/fish-shooting-file.d.ts",
+      "default": "./dist/fish-shooting-file.js"
+    },
+    "./table-file": {
+      "types": "./dist/table-file.d.ts",
+      "default": "./dist/table-file.js"
     }
   },
   "files": ["dist"],
