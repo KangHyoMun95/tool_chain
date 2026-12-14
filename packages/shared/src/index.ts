@@ -7,3 +7,5 @@ export * from "./category-config";
 export * from "./lucky-time";
 export * from "./no-hu-games";
 export * from "./fish-shooting-games";
+export * from "./table-import";
+export * from "./fish-shooting-import";
