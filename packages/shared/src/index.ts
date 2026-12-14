@@ -6,3 +6,4 @@ export * from "./settle";
 export * from "./category-config";
 export * from "./lucky-time";
 export * from "./no-hu-games";
+export * from "./fish-shooting-games";
