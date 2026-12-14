@@ -2,8 +2,11 @@
 // Parse bảng lịch "lucky time" của lobby NỔ HŨ (import từ file Excel / csv). HÀM THUẦN, không phụ thuộc thư viện: nhận bảng ô dạng text
 // (dòng đầu là header) và trả các dòng đã tách giá trị + danh sách lỗi (số dòng, cột, lý do). Đọc file thành bảng: `lucky-time-file.ts`.
 // Dùng ở trình duyệt (web-admin, xem trước) và ở API (import thật, đọc lại và kiểm tra toàn bộ file).
+// Header so khớp bằng `normalizeHeader` (table-import.ts, dùng chung với BẮN CÁ): bỏ dấu, không phân biệt hoa / thường, BỎ phần trong ngoặc () (vd "Khả năng nổ hũ (%)").
 
-/** Tên cột trong file = tên cột của trang danh sách (so khớp không phân biệt hoa / thường và khoảng trắng thừa). Cả 7 cột bắt buộc có mặt. Cột "Tên game" = TÊN category của lobby NỔ HŨ (so khớp sau chuẩn hóa), bắt buộc; không có lịch dùng chung. */
+import { normalizeHeader } from "./table-import";
+
+/** Tên cột trong file = tên cột của trang danh sách (so khớp bằng `normalizeHeader`: không phân biệt hoa / thường, dấu, khoảng trắng thừa; phần trong ngoặc () trong header file bị bỏ qua). Cả 7 cột bắt buộc có mặt. Cột "Tên game" = TÊN category của lobby NỔ HŨ (so khớp sau chuẩn hóa), bắt buộc; không có lịch dùng chung. */
 export const LUCKY_TIME_COLUMNS = {
   game: "Tên game",
   time: "Thời gian dự đoán",
@@ -125,10 +128,10 @@ export function parseLuckyTimeTable(table: string[][], firstRow = 1, resolveGame
     return out;
   }
 
-  const header = table[headerAt].map((c) => norm(String(c ?? "")));
+  const header = table[headerAt].map((c) => normalizeHeader(String(c ?? "")));
   const col: Partial<Record<LuckyTimeColumnKey, number>> = {};
   for (const k of KEYS) {
-    const idx = header.indexOf(norm(LUCKY_TIME_COLUMNS[k]));
+    const idx = header.indexOf(normalizeHeader(LUCKY_TIME_COLUMNS[k]));
     if (idx >= 0) col[k] = idx;
   }
   const missing = KEYS.filter((k) => col[k] === undefined);
@@ -136,7 +139,7 @@ export function parseLuckyTimeTable(table: string[][], firstRow = 1, resolveGame
     out.issues.push({ row: firstRow + headerAt, column: null, reason: `Thiếu cột bắt buộc: ${missing.map((k) => `"${LUCKY_TIME_COLUMNS[k]}"`).join(", ")}` });
     return out;
   }
-  const dup = KEYS.filter((k) => header.filter((h) => h === norm(LUCKY_TIME_COLUMNS[k])).length > 1);
+  const dup = KEYS.filter((k) => header.filter((h) => h === normalizeHeader(LUCKY_TIME_COLUMNS[k])).length > 1);
   if (dup.length) {
     out.issues.push({ row: firstRow + headerAt, column: null, reason: `Cột xuất hiện nhiều lần: ${dup.map((k) => `"${LUCKY_TIME_COLUMNS[k]}"`).join(", ")}` });
     return out;
