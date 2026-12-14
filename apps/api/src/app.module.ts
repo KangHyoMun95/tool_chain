@@ -13,6 +13,7 @@ import { validateEnv } from "./config/env.validation.js";
 import { RolesGuard } from "./auth/roles.guard.js";
 import { SessionGuard } from "./auth/session.guard.js";
 import { NoHuModule } from "./no-hu/no-hu.module.js";
+import { FishShootingModule } from "./fish-shooting/fish-shooting.module.js";
 import { UsersModule } from "./users/users.module.js";
 import { RegistrationModule } from "./registration/registration.module.js";
 import { AuthModule } from "./auth/auth.module.js";
@@ -65,6 +66,7 @@ export const { ObserveModule, ObserveInstrument } = createObserveModule();
     AuthModule,
     UsersModule,
     NoHuModule,
+    FishShootingModule,
     RegistrationModule,
     // ticks/ giữ lại để so sánh, KHÔNG đăng ký: cùng group "persist" + cùng consumer sẽ tranh tin với IngestionModule.
     IngestionModule,
