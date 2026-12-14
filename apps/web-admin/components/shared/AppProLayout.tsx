@@ -4,6 +4,7 @@ import { useState } from 'react';
 import { ProLayout, type MenuDataItem } from '@ant-design/pro-components';
 import { App, Dropdown, Spin, Tag } from 'antd';
 import {
+  AimOutlined,
   DashboardOutlined,
   DollarOutlined,
   GiftOutlined,
@@ -27,6 +28,7 @@ function menuForRole(role: Role): MenuDataItem[] {
       { path: '/host/dashboard', name: 'Dashboard', icon: <DashboardOutlined /> },
       { path: '/host/admins', name: 'Quản lý người dùng', icon: <TeamOutlined /> },
       { path: '/host/no-hu', name: 'Nổ hũ', icon: <GiftOutlined /> },
+      { path: '/host/ban-ca', name: 'Bắn cá', icon: <AimOutlined /> },
     ];
   }
   if (role === ROLE.ADMIN) {
