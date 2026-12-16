@@ -15,11 +15,11 @@ import { SlugImage } from "../ui/SlugImage";
 import { NextRoundCountdown } from "../no-hu/NextRoundCountdown";
 
 /**
- * Panel chọn game (cùng kiểu NoHuDetail: HudCard + nhãn "CHỌN GAME:" + dropdown). Game = category thật của lobby BẮN CÁ (đổi game = sang `/ban-ca/<id>`); khung giờ hiện tại + đếm ngược tới khung kế tiếp.
+ * Panel chọn game (cùng kiểu NoHuDetail: HudCard + nhãn "CHỌN GAME:" + dropdown). Game = category thật của lobby BẮN CÁ (đổi game = sang `/ban-ca/<id>`); đếm ngược tới khung giờ kế tiếp (không hiện giờ của khung hiện tại, như NỔ HŨ).
  * Hai con cá "nhảy ra khỏi panel": đuôi nằm trong panel, đầu và thân thò ra ngoài (đặt tuyệt đối, panel KHÔNG cắt phần tràn).
  * Con cá mập ở bên phải nhảy ra khỏi panel (panel không cắt phần tràn); nút quay lại ở bên phải như NoHuDetail.
  */
-export function GamePicker({ category, timePredict, nextAt, onElapsed }: { category: Category; timePredict: string | null; nextAt: number | null; onElapsed: () => void }) {
+export function GamePicker({ category, nextAt, onElapsed }: { category: Category; nextAt: number | null; onElapsed: () => void }) {
   const { t, locale } = useI18n();
   const games = useApi(() => listCategories(category.lobbyId), [category.lobbyId]);
   const [open, setOpen] = useState(false);
@@ -69,7 +69,6 @@ export function GamePicker({ category, timePredict, nextAt, onElapsed }: { categ
             })}
           </div>
         </div>
-        {timePredict && <span className="rounded-xl border border-gold/40 bg-module px-3 py-1.5 font-mono text-xs font-extrabold tracking-wider text-gold-light md:text-sm" aria-label={t("fishShooting.currentSlot")}>{timePredict}</span>}
         {nextAt !== null && <NextRoundCountdown nextAt={nextAt} onElapsed={onElapsed} />}
       </div>
       <div className="[&_a]:whitespace-nowrap"><BackLink href={`/lobbies/${category.lobbyId}`} label={t("nav.backToLobbies")} /></div>

@@ -2,7 +2,7 @@
 
 import { useI18n } from "@/src/i18n/provider";
 
-/** Nút tròn vàng "BẮT ĐẦU PHÂN TÍCH" — cùng kiểu nút của trang NỔ HŨ (`LuckyAnalyzePanel`), chép phần giao diện để không đụng component thật. */
+/** Nút tròn vàng "BẮT ĐẦU PHÂN TÍCH" — cùng kiểu nút của trang NỔ HŨ (NỔ HŨ), chép phần giao diện để không đụng component thật. */
 export function StartButton({ onClick }: { onClick: () => void }) {
   const { t } = useI18n();
   return (

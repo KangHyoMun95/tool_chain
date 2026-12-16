@@ -59,7 +59,7 @@ export function FishShootingDetail({ category }: { category: Category }) {
 
   return (
     <div className="flex flex-col gap-3.5 pb-[26vw] sm:pb-[26vw]">
-      <GamePicker category={category} timePredict={data?.timePredict ?? null} nextAt={data?.nextAt ?? null} onElapsed={win.reload} />
+      <GamePicker category={category} nextAt={data?.nextAt ?? null} onElapsed={win.reload} />
       {win.status === "error" ? (
         <ErrorState error={win.error} onRetry={win.reload} />
       ) : (

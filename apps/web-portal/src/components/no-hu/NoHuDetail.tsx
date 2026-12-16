@@ -3,34 +3,66 @@
 import { useRef, useState } from "react";
 import { useApi } from "@/src/hooks/use-api";
 import { useI18n } from "@/src/i18n/provider";
-import { fetchLuckyWindow, type LuckyDetails, type LuckyWindow } from "@/src/lib/api/no-hu";
+import { ApiError } from "@/src/lib/api/client";
+import { fetchLuckyWindow, unlockLucky, type LuckyDetails, type LuckyWindow } from "@/src/lib/api/no-hu";
 import type { Category } from "@/src/lib/api/catalog";
 import { ErrorState } from "../DataStates";
 import { BackLink } from "../ui/BackLink";
 import { HudCard } from "../ui/HudCard";
-import { Spinner } from "../ui/Spinner";
+import { AnalysisCard } from "./AnalysisCard";
+import { ChartCard } from "./ChartCard";
 import { GameDropdown } from "./GameDropdown";
-import { LuckyAnalyzePanel } from "./LuckyAnalyzePanel";
-import { LuckyTrendChart } from "./LuckyTrendChart";
 import { NextRoundCountdown } from "./NextRoundCountdown";
+import { SummaryBar, type Level } from "./SummaryBar";
+
+const levelOf = (percent: number): Level => (percent >= 80 ? "high" : percent >= 50 ? "mid" : "low");
 
 /** Phần phân tích của MỘT dòng lucky time: key theo dòng nên sang dòng mới thì trạng thái "đã phân tích" tự reset. */
 function Board({ categoryId, win, onStale }: { categoryId: string; win: LuckyWindow; onStale: () => void }) {
   const [details, setDetails] = useState<LuckyDetails | null>(win.details);
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<"insufficient" | "failed" | null>(null);
+
+  const analyze = async () => {
+    if (busy || win.scheduleEmpty || !win.luckyTimeId) return;
+    setBusy(true);
+    setError(null);
+    try {
+      setDetails(await unlockLucky(categoryId, win.luckyTimeId));
+    } catch (e) {
+      if (e instanceof ApiError && e.status === 409) { onStale(); return; }
+      setError(e instanceof ApiError && e.status === 402 && e.code === "INSUFFICIENT_BALANCE" ? "insufficient" : "failed");
+    } finally {
+      setBusy(false);
+    }
+  };
+
   return (
-    <div className="grid w-full grid-cols-1 gap-3.5 lg:grid-cols-12">
-      <HudCard glow className="p-5 sm:p-6 lg:col-span-5">
-        <LuckyAnalyzePanel categoryId={categoryId} luckyTimeId={win.luckyTimeId} details={details} scheduleEmpty={win.scheduleEmpty} onUnlocked={setDetails} onStale={onStale} />
-      </HudCard>
-      <HudCard glow className="p-5 lg:col-span-7">
-        <LuckyTrendChart history={win.history} current={details?.confidence ?? null} />
-      </HudCard>
-    </div>
+    <>
+      <div className="grid grid-cols-1 gap-3.5 lg:grid-cols-[11fr_13fr]">
+        <AnalysisCard details={details} loading={false} scheduleEmpty={win.scheduleEmpty} busy={busy} error={error} onStart={analyze} />
+        <ChartCard history={win.history} current={details?.confidence ?? null} loading={false} scheduleEmpty={win.scheduleEmpty} />
+      </div>
+      <SummaryBar level={details ? levelOf(details.confidence) : null} loading={false} />
+    </>
+  );
+}
+
+/** Khung chờ lần tải đầu: nhãn / tiêu đề giữ nguyên, chỉ các giá trị từ API là skeleton. */
+function BoardSkeleton() {
+  return (
+    <>
+      <div aria-busy="true" className="grid grid-cols-1 gap-3.5 lg:grid-cols-[11fr_13fr]">
+        <AnalysisCard details={null} loading scheduleEmpty={false} busy={false} error={null} onStart={() => undefined} />
+        <ChartCard history={[]} current={null} loading scheduleEmpty={false} />
+      </div>
+      <SummaryBar level={null} loading />
+    </>
   );
 }
 
 /**
- * Trang chi tiết category của lobby NỔ HŨ theo Stitch "Dự đoán Nổ Hũ". Danh sách game ở dropdown là category thật (API có sẵn);
+ * Trang chi tiết category của lobby NỔ HŨ ("Nổ Hũ Predictor"). Danh sách game ở dropdown là category thật;
  * lịch lucky time, phân tích và trừ phí lấy từ API (`lib/api/no-hu.ts`), khóa theo `category.id`.
  */
 export function NoHuDetail({ category }: { category: Category }) {
@@ -45,6 +77,9 @@ export function NoHuDetail({ category }: { category: Category }) {
 
   return (
     <>
+      {/* Nền: khung đèn đỏ + rương vàng góc phải dưới, cố định theo khung nhìn, nằm sau nội dung. */}
+      {/* eslint-disable-next-line @next/next/no-img-element */}
+      <img src="/images/no-hu/background.jpeg" alt="" aria-hidden="true" className="pointer-events-none fixed inset-0 -z-10 h-full w-full select-none object-fill" />
       <HudCard className="relative z-30 flex flex-wrap items-center justify-between gap-3 px-4 py-3 sm:px-6">
         <div className="flex flex-wrap items-center gap-3">
           <span className="flex items-center gap-2 font-mono text-xs font-bold uppercase tracking-wider text-gray-300">
@@ -61,7 +96,7 @@ export function NoHuDetail({ category }: { category: Category }) {
       ) : shown ? (
         <Board key={`${gameId}|${shown.luckyTimeId ?? "none"}`} categoryId={gameId} win={shown} onStale={win.reload} />
       ) : (
-        <div className="flex justify-center py-16"><Spinner className="h-8 w-8 border-neon/30 border-t-neon" /></div>
+        <BoardSkeleton />
       )}
     </>
   );
