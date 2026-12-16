@@ -248,7 +248,6 @@
   "fishShooting": {
     "selectGame": "SELECT GAME:",
     "loadingGames": "Loading games...",
-    "currentSlot": "Current time slot",
     "analyzeStart": "START",
     "analyzeLabel": "ANALYSIS",
     "ready": "READY",
