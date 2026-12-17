@@ -71,6 +71,7 @@ export function CategoryStreamsView({ categoryId }: { categoryId: string }) {
   } else {
     body = (
       <>
+        <img src="/images/category-streams/background.jpeg" alt="" aria-hidden="true" className="pointer-events-none fixed inset-0 -z-10 h-full w-full select-none object-fill" />
         {/* Quay lại trang lobby chứa category này */}
         <PageBanner title={category.data.name} backHref={`/lobbies/${category.data.lobbyId}`} />
         {notice && <NoticeBanner message={t("billing.kickedOut")} onClose={() => setNotice(false)} />}
