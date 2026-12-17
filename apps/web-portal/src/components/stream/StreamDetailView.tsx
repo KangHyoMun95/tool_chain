@@ -68,6 +68,7 @@ function StreamDetail({ stream }: { stream: Stream }) {
 
   return (
     <>
+      <img src="/images/category-streams/background.jpeg" alt="" aria-hidden="true" className="pointer-events-none fixed inset-0 -z-10 h-full w-full select-none object-fill" />
       <PageBanner title={`${stream.categoryName} ${stream.name}`} backHref={`/categories/${stream.categoryId}`} backLabel="nav.backToStreams" state={state} />
 
       <div className="grid grid-cols-1 gap-3 lg:grid-cols-12">
